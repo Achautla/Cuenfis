@@ -1,5 +1,6 @@
 // Lectura del XML de un CFDI 4.0 o 3.3 (factura emitida, recibida o recibo de nómina) para llenar un movimiento.
 // Sin dependencias ni red: se leen los atributos con expresiones regulares (el XML del SAT es bien formado).
+import { datosCfdi } from './cfdi-sat.js';
 
 const attrs = (tag) => {
   const o = {};
@@ -75,7 +76,8 @@ export function movimientoDeCfdi(c, rfcUsuario = '') {
   if (c.tipo === 'T') return { ok: false, motivo: 'Es un CFDI de traslado: no lleva montos que registrar.' };
   if (c.tipo === 'E') return { ok: false, motivo: 'Es una nota de crédito (egreso): por ahora regístrala a mano.' };
   const rfc = String(rfcUsuario ?? '').trim().toUpperCase();
-  const base = { cfdi: true, ...(c.uuid ? { uuid: c.uuid } : {}) };
+  const cd = datosCfdi(c.emisor?.rfc, c.receptor?.rfc, c.total);
+  const base = { cfdi: true, ...(c.uuid ? { uuid: c.uuid } : {}), ...(cd ? { cfdiDatos: cd } : {}) };
   if (c.tipo === 'N') {
     return { ok: true, rol: 'nomina', campos: { ...base, tipo: 'entrada', categoria: 'sueldo', fecha: c.nomina.fechaPago || c.fecha, monto: c.nomina.neto,
       sueldoBruto: c.nomina.percepciones, isrRetenidoNomina: c.nomina.isr, contraparte: c.emisor.nombre } };

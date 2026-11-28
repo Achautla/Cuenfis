@@ -171,6 +171,13 @@ const falla = (e) => {
 };
 window.addEventListener('error', (ev) => falla(ev.error ?? ev.message));
 window.addEventListener('unhandledrejection', (ev) => falla(ev.reason));
+// El teléfono o navegador ya no deja guardar: se avisa una vez para que libere espacio o descargue su respaldo
+let avisoEspacio = false;
+window.addEventListener('cuenfis:sin-espacio', () => {
+  if (avisoEspacio) return;
+  avisoEspacio = true;
+  import('./ui/dom.js').then(({ toast }) => toast('No pudimos guardar el último cambio: el dispositivo no tiene espacio. Libera espacio o descarga tu respaldo en Ajustes.', icon('alert')));
+});
 window.addEventListener('hashchange', () => { render(); $('#main').focus({ preventScroll: true }); window.scrollTo(0, 0); entrada($('#main')); });
 suscribir(render);
 alRecalcular(render);
