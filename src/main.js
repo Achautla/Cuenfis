@@ -30,6 +30,7 @@ import * as simulador from './views/simulador.js';
 import * as deudas from './views/deudas.js';
 import * as recurrentes from './views/recurrentes.js';
 import * as calendario from './views/calendario.js';
+import * as boveda from './views/boveda.js';
 import * as importar from './views/importar.js';
 import * as metas from './views/metas.js';
 import * as clientes from './views/clientes.js';
@@ -75,6 +76,7 @@ const RUTAS = {
   indicadores: { v: indicadores, t: 'Indicadores', i: 'chart', g: 'plan' },
   declaracion: { v: declaracion, t: 'Mi declaración', c: 'Declaración', i: 'file', p: 1, g: 'sat' },
   clientes: { v: clientes, t: 'Clientes y cobros', i: 'receipt', g: 'sat', ver: (e) => facturaPorActividad(e.perfil, hoyISO()) || (e.facturas ?? []).length > 0 },
+  boveda: { v: boveda, t: 'Bóveda fiscal', c: 'Bóveda', i: 'lock', g: 'sat' },
   reportes: { v: reportes, t: 'Reportes para contador', c: 'Reportes', i: 'printer', g: 'sat' },
   simulador: { v: simulador, t: 'Simulador', i: 'sparkle', g: 'sat' },
   reglas: { v: reglasVista, t: 'Reglas fiscales', c: 'Reglas', i: 'landmark', g: 'sat' },

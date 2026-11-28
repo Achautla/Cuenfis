@@ -176,6 +176,23 @@ export async function urlAcuse(ruta) {
 }
 export async function borrarAcuse(ruta) { await sb.storage.from('acuses').remove([ruta]); }
 
+/* ---------- Bóveda fiscal en Storage ---------- */
+// Mismo bucket privado que los acuses, en la carpeta del usuario y sin subcarpetas:
+// así "borrar la nube" y "eliminar cuenta" también se llevan estos archivos.
+export async function subirDocumento(id, file, tipo) {
+  const ext = (String(file.name ?? '').split('.').pop() || 'pdf').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 5) || 'pdf';
+  const ruta = `${usuario.id}/boveda-${id}.${ext}`;
+  const { error } = await sb.storage.from('acuses').upload(ruta, file, { contentType: tipo || file.type, upsert: true });
+  if (error) throw new Error(mensaje(error));
+  return ruta;
+}
+export async function bajarDocumento(ruta) {
+  const { data, error } = await sb.storage.from('acuses').download(ruta);
+  if (error) throw new Error(mensaje(error));
+  return data;
+}
+export const borrarDocumento = (ruta) => sb.storage.from('acuses').remove([ruta]);
+
 /* ---------- Derechos del titular ---------- */
 
 /** Registra la aceptación expresa del aviso de privacidad y los términos (versión vigente). */

@@ -9,6 +9,7 @@ import { descargar } from '../ui/dom.js';
 import { ojitos } from '../ui/contrasena.js';
 import * as conv from '../ia/conversacion.js';
 import { borrarTodas as borrarFotos } from '../data/fotos.js';
+import { borrarTodos as borrarDocumentos } from '../data/boveda-archivos.js';
 import * as huella from '../ui/huella.js';
 import { sonar } from '../ui/sonidos.js';
 import { nativo } from '../native.js';
@@ -31,6 +32,7 @@ function limpiarDispositivo() {
   reiniciar();
   conv.borrar();
   borrarFotos();
+  borrarDocumentos();
   for (const k of ['cuenfis:respaldo-local', 'cuenfis:asistente', 'cuenfis:noticias', 'cuenfis:noticias:leidas', 'cuenfis:noticias:ocultas', 'cuenfis:consentimiento']) { try { localStorage.removeItem(k); } catch { /* */ } }
 }
 
