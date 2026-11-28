@@ -6,6 +6,7 @@ import { ocurrencias, recibidoDeFactura } from './agenda.js';
 import { vigenteEnRango } from './regimen.js';
 import { fechaLimiteMensual, r2 } from './fiscal.js';
 import { cuentaRinde } from './rendimientos.js';
+import { moduloActivo } from './modulos.js';
 
 const pad = (n) => String(n).padStart(2, '0');
 const finMes = (y, m) => new Date(Date.UTC(y, m, 0)).getUTCDate();
@@ -74,7 +75,7 @@ export function calendarioMes(estado, foto, clave, hoy = foto.hoy) {
   }
 
   // Plazos que vencen (con la función de rendimientos)
-  if (estado.modulos?.rendimientos) {
+  if (moduloActivo(estado, 'rendimientos')) {
     for (const c of foto.cuentas.filter(cuentaRinde)) {
       const v = c.rendimiento.producto === 'plazo' ? c.rendimiento.vence : null;
       if (v && dentro(v)) eventos.push({ fecha: v, tipo: 'plazo', titulo: `Vence ${c.nombre}`, ruta: 'deudas?t=rendimientos' });

@@ -84,12 +84,10 @@ describe('Estimación de intereses', () => {
 
 describe('Avisos de rendimientos', () => {
   const plazo = ahorro({ activo: true, tasaAnual: 0.08, producto: 'plazo', vence: '2026-03-27' });
-  it('avisa del plazo que vence en 7 días o menos, solo con la función encendida', () => {
+  it('avisa del plazo que vence en 7 días o menos, siempre', () => {
     const on = estado([plazo]);
     expect(recordatorios(on, calcular(on, '2026-03-22')).some((r) => r.id === 'plazo-aho-2026-03-27')).toBe(true);
     expect(recordatorios(on, calcular(on, '2026-03-10')).some((r) => r.id.startsWith('plazo-'))).toBe(false);
-    const off = estado([plazo], [], {});
-    expect(recordatorios(off, calcular(off, '2026-03-22')).some((r) => r.id.startsWith('plazo-'))).toBe(false);
   });
   it('de febrero a abril recuerda bajar las constancias del año anterior', () => {
     const e = estado([ahorro({ activo: true, tasaAnual: 0.1, desde: '2025-06-01' })]);

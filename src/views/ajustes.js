@@ -1,5 +1,5 @@
 import { getEstado, getFoto, aplicar, reemplazar, reiniciar } from '../data/store.js';
-import { REGIMENES, TIPOS_CUENTA, categoria } from '../data/catalogo.js';
+import { REGIMENES, TIPOS_CUENTA, CATEGORIAS, categoria } from '../data/catalogo.js';
 import { confirmar } from '../ui/confirmar.js';
 import { version } from '../../package.json';
 import * as nube from '../data/nube.js';
@@ -11,9 +11,12 @@ import { $, esc, money, fechaLarga, toast, descargar, hoyISO } from '../ui/dom.j
 import { leyenda } from '../ui/fuente.js';
 import { iaActiva, decidir } from '../ia/consentimiento.js';
 import { borrar as borrarConversacion } from '../ia/conversacion.js';
-import { MODULOS, moduloActivo } from '../core/modulos.js';
 import '../styles/views/ajustes.css';
 
+
+const opcionesCategoria = (sel) => ['salida', 'entrada'].map((t) => `<optgroup label="${t === 'salida' ? 'Salidas' : 'Entradas'}">${CATEGORIAS.filter((c) => c.tipo === t && !['impuestos', 'ajuste'].includes(c.clase))
+  .map((c) => `<option value="${c.id}" ${c.id === sel ? 'selected' : ''}>${esc(c.nombre)}</option>`).join('')}</optgroup>`).join('');
+const editarReglas = (fn) => aplicar((s) => ({ ...s, reglasCategoria: fn(s.reglasCategoria ?? []) }));
 
 export function render(main) {
   const e = getEstado();
@@ -68,10 +71,19 @@ export function render(main) {
       </form>
     </div>
 
-    <div class="card" id="cModulos">
-      <div class="card-head"><h2>Funciones opcionales</h2></div>
-      <p class="small muted" style="margin-bottom:10px">Actívalas solo si las vas a usar. Apagar una no borra lo que registraste con ella.</p>
-      ${Object.entries(MODULOS).map(([k, m]) => `<label class="check"><input type="checkbox" data-mod="${k}" ${moduloActivo(e, k) ? 'checked' : ''}/> <span>${esc(m.nombre)}<small>${esc(m.texto)}</small></span></label>`).join('')}
+    <div class="card" id="cReglasCat">
+      <div class="card-head"><h2>Categorías automáticas</h2></div>
+      <p class="small muted" style="margin-bottom:10px">Al escribir el comercio o la nota, la app elige la categoría con tus reglas y con lo que ya registraste. Siempre puedes cambiarla al registrar.</p>
+      ${(e.reglasCategoria ?? []).length ? `<ul class="reglas-cat">${e.reglasCategoria.map((r) => `<li data-regla="${esc(r.id)}">
+        <input name="texto" value="${esc(r.texto)}" maxlength="40" aria-label="Si dice" />
+        <span class="muted">→</span>
+        <select name="categoria" aria-label="Categoría">${opcionesCategoria(r.categoria)}</select>
+        <button type="button" class="btn ghost icon sm" data-borrar-regla aria-label="Borrar regla">${icon('trash')}</button></li>`).join('')}</ul>` : ''}
+      <form id="fRegla" class="row add-row">
+        <input name="texto" required maxlength="40" placeholder="Si dice, p. ej. Oxxo" aria-label="Si el comercio o la nota dice" />
+        <select name="categoria" aria-label="Categoría">${opcionesCategoria('comida')}</select>
+        <button class="btn">${icon('plus')}Agregar regla</button>
+      </form>
     </div>
 
     <div>
@@ -107,16 +119,21 @@ export function render(main) {
     <p class="disclaimer">Cuenfis ${version} · Cálculos estimados con ${esc(leyenda(+getFoto().hoy.slice(0, 4)))}, no son asesoría fiscal. <a href="#/legal">Información legal</a></p>
   </section>`;
 
-  main.querySelectorAll('[data-mod]').forEach((ch) => (ch.onchange = async () => {
-    const k = ch.dataset.mod, m = MODULOS[k];
-    if (!ch.checked) {
-      const ok = await confirmar({ titulo: `¿Apagar ${m.nombre}?`, accion: 'Apagar', peligro: false,
-        efectos: ['Dejarás de verla en la app y sus cálculos vuelven a como eran antes.', 'Lo que ya registraste con ella se queda guardado y vuelve a usarse si la activas de nuevo.'] });
-      if (!ok) { ch.checked = true; return; }
-    }
-    aplicar((s) => ({ ...s, modulos: { ...(s.modulos ?? {}), [k]: ch.checked } }));
-    toast(ch.checked ? `${m.nombre}: activada` : `${m.nombre}: apagada`, icon('check-circle'));
-  }));
+  $('#fRegla', main).onsubmit = (ev) => {
+    ev.preventDefault();
+    const fd = new FormData(ev.target);
+    const texto = String(fd.get('texto')).trim();
+    if (!texto) return;
+    const cat = categoria(fd.get('categoria'));
+    editarReglas((rs) => [...rs.filter((r) => r.texto.toLowerCase() !== texto.toLowerCase()), { id: nuevoId(), texto, categoria: cat.id, tipo: cat.tipo }]);
+    toast('Regla agregada', icon('check-circle'));
+  };
+  main.querySelectorAll('[data-regla]').forEach((li) => {
+    const id = li.dataset.regla;
+    li.querySelector('[name=texto]').onchange = (ev) => { const t = ev.target.value.trim(); if (t) editarReglas((rs) => rs.map((r) => (r.id === id ? { ...r, texto: t } : r))); };
+    li.querySelector('[name=categoria]').onchange = (ev) => { const c = categoria(ev.target.value); editarReglas((rs) => rs.map((r) => (r.id === id ? { ...r, categoria: c.id, tipo: c.tipo } : r))); };
+    li.querySelector('[data-borrar-regla]').onclick = () => { editarReglas((rs) => rs.filter((r) => r.id !== id)); toast('Regla borrada', icon('trash')); };
+  });
   $('#sonOn', main)?.addEventListener('change', (ev) => {
     sonidos.guardar({ activo: ev.target.checked });
     $('#sonOps', main).hidden = $('#sonPrueba', main).hidden = !ev.target.checked;

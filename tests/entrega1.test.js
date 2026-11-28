@@ -23,7 +23,10 @@ describe('Migraciones de datos', () => {
   it('no toca datos de una versión más nueva', () => { const e = { version: ESQUEMA + 3, x: 1 }; expect(migrar(e)).toBe(e); });
   it('el estado vacío ya nace en la versión actual', () => { expect(estadoVacio().version).toBe(ESQUEMA); expect(estadoVacio().modulos).toEqual({}); });
   it('un respaldo con módulos dañados se rechaza', () => expect(problemaRespaldo({ perfil, movimientos: [], modulos: [] })).toMatch(/modulos/));
-  it('las funciones opcionales empiezan apagadas', () => { expect(moduloActivo(estadoVacio(), 'msi')).toBe(false); expect(moduloActivo({ modulos: { msi: true } }, 'msi')).toBe(true); });
+  it('las funciones están siempre activas, aunque los datos traigan una apagada', () => {
+    expect(moduloActivo(estadoVacio(), 'msi')).toBe(true);
+    expect(moduloActivo({ modulos: { msi: false } }, 'msi')).toBe(true);
+  });
 });
 
 describe('Cuadrar saldo con el banco', () => {
@@ -92,12 +95,6 @@ describe('Compras a meses sin intereses', () => {
     const f = calcular(estado({ msi: true }), '2026-03-20');
     expect(f.cuentas.find((c) => c.id === 'tdc').saldo).toBe(11500);
     expect(f.balance.deudas).toBe(calcular(estado({}), '2026-03-20').balance.deudas);
-  });
-  it('con la función apagada, todo se calcula como antes', () => {
-    const f = calcular(estado({}), '2026-03-20');
-    const t = estadoTarjeta(f, f.cuentas.find((c) => c.id === 'tdc'));
-    expect(t.saldoCorte).toBe(11500);
-    expect(t.msi).toBeUndefined();
   });
   it('una compra hecha el día de corte entra en ese corte', () => {
     const e = estado({ msi: true });

@@ -25,6 +25,7 @@ export function render(main) {
 
   main.innerHTML = `<section class="view">
     <div class="page-head"><h1>Movimientos</h1><span class="spacer"></span>
+      <a class="btn" href="#/importar">${icon('upload')}Importar</a>
       <button class="btn" id="csv">${icon('download')}Exportar a Excel</button>
       <button class="btn primary" id="nuevo">${icon('plus')}Registrar</button></div>
     <div class="card">${filtroHTML('movs', foto.hoy, extra)}

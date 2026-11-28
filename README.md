@@ -51,7 +51,7 @@ tests/             Escenarios de auditoría con resultados calculados a mano
 - Tarjeta: pago para no generar intereses = saldo al último corte − pagos desde el corte. Pago mínimo estimado = mayor entre 1.5% del saldo y 1.25% del límite (Banxico). El interés lleva IVA.
 - Recurrentes: nunca se registran solos; cada ocurrencia se confirma (con el monto real) u omite.
 - Recurrentes: semanal, quincenal, mensual, cada 2, 3 o 6 meses, anual o personalizado (cada N días, semanas o meses).
-- Funciones opcionales (Ajustes): empiezan apagadas; apagarlas no borra datos. Se guardan en `estado.modulos`.
+- Funciones (MSI, cuadrar saldo, rendimientos, calendario, patrimonio, salir de deudas, cierre de año, categoría automática, importar): siempre activas, sin casillas (decisión 2026-11-28). `estado.modulos` se conserva en los datos pero no se lee.
 - Meses sin intereses (opcional): la compra completa es deuda, pero el pago para no generar intereses suma solo las mensualidades ya cobradas en cortes.
 - Cuadrar saldo (opcional): registra un "Ajuste de saldo" por la diferencia con el banco; no es gasto, ingreso ni impuesto.
 - Rendimientos (opcional): pestaña en Tarjetas y deudas para cuentas de débito, ahorro o inversión con tasa. Interés estimado = saldo que rinde (con tope) × tasa × días / 365; retención de ISR estimada con `intereses.retencionAnual` de la LIF del año (0.50% 2025, 0.90% 2026) sobre el capital. Los intereses se registran como Otro ingreso, origen "Intereses o rendimientos", con el ISR retenido opcional. En la anual solo informan (`anual.intereses`); la constancia de la institución es el dato final.
@@ -62,6 +62,9 @@ tests/             Escenarios de auditoría con resultados calculados a mano
 - Cierre de año (opcional): falta para el tope de deducciones y de aportaciones al retiro, ISR que ahorraría, y movimientos sin CFDI. Aviso en noviembre y diciembre.
 - Respaldo: sin sesión en la nube, aviso mensual para descargar el respaldo (`preferencias.respaldo.ultimo`); se apaga en Ajustes.
 - Textos de ayuda con `{umaN}` se convierten en pesos con la UMA del año (`conUma` en fiscal.js); no se escriben montos de UMA a mano.
+- Categoría automática (`core/autocategoria.js`): reglas del usuario (`estado.reglasCategoria`, en Ajustes) primero, luego lo ya registrado con el mismo comercio o nota. Solo sugiere; no pisa una categoría que el usuario eligió.
+- XML de CFDI (`core/xml-cfdi.js`): factura recibida → salida; emitida (emisor = RFC del perfil) → entrada con el total; nómina → sueldo con bruto e ISR retenido. Notas de crédito, pagos, traslados y monedas distintas a MXN se rechazan con explicación.
+- Importar CSV (`#/importar`, `core/importar.js`): detecta separador, columnas, fechas y montos; los ya registrados (misma cuenta, tipo, monto y fecha ±2 días) vienen sin palomita. Se guardan con `importado: true`.
 - Migraciones: `src/data/migraciones.js` sube los datos viejos al esquema actual al abrirlos; `tests/regresion.test.js` falla si cambia cualquier cifra de los datos de ejemplo.
 - Facturas emitidas: no cuentan para impuestos hasta registrar el cobro, que usa la categoría del régimen con actividad vigente en la fecha del cobro. "Clientes y cobros" solo aparece a quien tiene (o tuvo en el último año) un régimen con actividad.
 

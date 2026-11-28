@@ -14,6 +14,8 @@ import { cruceDeUmbral } from '../core/presupuestos.js';
 import { sonar, sonarMovimiento } from '../ui/sonidos.js';
 import { ym } from '../core/motor.js';
 import { moduloActivo } from '../core/modulos.js';
+import { sugerenciaDe } from '../core/autocategoria.js';
+import { leerXmlCfdi, movimientoDeCfdi } from '../core/xml-cfdi.js';
 
 const MESES_MSI = [3, 6, 9, 10, 12, 13, 18, 24];
 import '../styles/views/movimiento-form.css';
@@ -41,12 +43,15 @@ export function abrirFormulario({ tipo = 'entrada', mov = null, preset = null } 
   };
   let repetir = '';
   let confirmarNegativo = false;
+  let catManual = !!mov || !!preset?.categoria; // la categoría automática no pisa una elegida por el usuario
+  let sugerida = null;
 
   const d = dlg();
   d.innerHTML = `<form id="movForm" novalidate>
     <div class="dlg-head"><h2>${mov ? 'Editar movimiento' : 'Registrar movimiento'}</h2>
       <button type="button" class="btn ghost icon" data-x aria-label="Cerrar">${icon('x')}</button></div>
     <div class="dlg-body">
+      ${mov ? '' : `<div class="mf-xml"><label class="btn sm ghost">${icon('file')}<span>Leer XML de factura o nómina</span><input type="file" id="xmlCfdi" accept=".xml,text/xml,application/xml" hidden /></label><span class="hint" id="xmlInfo" aria-live="polite"></span></div>`}
       <div class="seg full" role="group" aria-label="Tipo" id="fTipo">${Object.entries(TIPOS).map(([k, [t, i]]) =>
         `<button type="button" data-t="${k}" aria-pressed="${draft.tipo === k}">${icon(i)}${t}</button>`).join('')}</div>
       <label class="field amount-field"><span id="lblMonto">Monto</span>
@@ -103,7 +108,9 @@ export function abrirFormulario({ tipo = 'entrada', mov = null, preset = null } 
       const cobro = draft.tipo === 'entrada' ? categoriaDeCobro(perfil, draft.fecha, CATEGORIAS) : null;
       draft.categoria = (cobro && cats.some((c) => c.id === cobro.id) ? cobro.id : cats[0]?.id);
     }
-    z.innerHTML = `<p class="field-label">Categoría</p><div class="catgrid" role="radiogroup" aria-label="Categoría">${cats.map((c) =>
+    const sug = sugerida && sugerida.categoria === draft.categoria
+      ? `<p class="hint mf-sug">${icon('sparkle')} Sugerida ${sugerida.origen === 'regla' ? `por tu regla «${esc(sugerida.texto)}»` : 'por lo que ya registraste'}. Toca otra si no es; tus reglas se editan en Ajustes.</p>` : '';
+    z.innerHTML = `<p class="field-label">Categoría</p>${sug}<div class="catgrid" role="radiogroup" aria-label="Categoría">${cats.map((c) =>
       `<button type="button" role="radio" aria-checked="${c.id === draft.categoria}" data-c="${c.id}"><span class="avatar" style="background:${c.color}">${icon(c.icono)}</span><span>${esc(c.nombre)}</span></button>`).join('')}</div>`;
   };
 
@@ -186,7 +193,37 @@ export function abrirFormulario({ tipo = 'entrada', mov = null, preset = null } 
   };
 
   const todo = () => { pintarCategorias(); pintarExtra(); pintarPreview(); };
+  const aplicarSugerencia = () => {
+    if (draft.tipo === 'transferencia') return false;
+    const s = sugerenciaDe(getEstado(), draft);
+    const cats = categoriasDisponibles(perfil, draft.fecha, draft.tipo, CATEGORIAS, mov?.categoria);
+    if (!s || !cats.some((c) => c.id === s.categoria) || s.categoria === draft.categoria) return false;
+    draft.categoria = s.categoria; sugerida = s; return true;
+  };
   todo();
+
+  // Leer el XML de un CFDI (factura emitida o recibida, o recibo de nómina) y llenar el formulario
+  $('#xmlCfdi', d)?.addEventListener('change', async (ev) => {
+    const file = ev.target.files?.[0]; ev.target.value = '';
+    if (!file) return;
+    const info = $('#xmlInfo', d);
+    let r;
+    try { r = movimientoDeCfdi(leerXmlCfdi(await file.text()), perfil?.rfc); } catch { r = { ok: false, motivo: 'No pudimos leer ese archivo.' }; }
+    if (!r.ok) { info.textContent = r.motivo; toast(r.motivo, icon('alert')); return; }
+    leer();
+    Object.assign(draft, r.campos);
+    const cobro = r.rol === 'emitida' ? categoriaDeCobro(perfil, draft.fecha, CATEGORIAS) : null;
+    catManual = r.rol === 'nomina';
+    sugerida = null;
+    if (cobro) { draft.categoria = cobro.id; catManual = true; } else if (r.rol === 'recibida') aplicarSugerencia();
+    f.monto.value = draft.monto; f.fecha.value = draft.fecha;
+    $$('#fTipo button', d).forEach((b) => b.setAttribute('aria-pressed', b.dataset.t === draft.tipo));
+    sucio = true;
+    todo();
+    const dup = draft.uuid && getEstado().movimientos.some((m) => m.id !== draft.id && String(m.uuid ?? '').toUpperCase() === draft.uuid);
+    info.textContent = `${{ nomina: 'Recibo de nómina', emitida: 'Factura que emitiste', recibida: 'Factura que recibiste' }[r.rol]} de ${money(draft.monto)}. Revisa la categoría y la cuenta antes de guardar.${dup ? ' Ojo: ya tienes un movimiento con ese folio fiscal.' : ''}`;
+    if (dup) toast('Ya registraste una factura con ese folio fiscal', icon('alert'));
+  });
 
   // Candado: no perder lo capturado por un toque accidental en Cancelar, la X o la tecla Esc
   let sucio = false;
@@ -199,7 +236,7 @@ export function abrirFormulario({ tipo = 'entrada', mov = null, preset = null } 
   f.addEventListener('click', (ev) => {
     if (ev.target.closest('[data-t], [data-c], [data-p]')) sucio = true;
     const t = ev.target.closest('[data-t]'); if (t) { leer(); draft.tipo = t.dataset.t; $$('#fTipo button', d).forEach((b) => b.setAttribute('aria-pressed', b === t)); todo(); return; }
-    const c = ev.target.closest('[data-c]'); if (c) { leer(); draft.categoria = c.dataset.c; $$('.catgrid [data-c]', d).forEach((b) => b.setAttribute('aria-checked', b === c)); pintarExtra(); pintarPreview(); return; }
+    const c = ev.target.closest('[data-c]'); if (c) { leer(); catManual = true; sugerida = null; draft.categoria = c.dataset.c; const hs = $('.mf-sug', d); if (hs) hs.hidden = true; $$('.catgrid [data-c]', d).forEach((b) => b.setAttribute('aria-checked', b === c)); pintarExtra(); pintarPreview(); return; }
     const pg = ev.target.closest('[data-p]'); if (pg) { leer(); draft.pagador = pg.dataset.p; pintarExtra(); pintarPreview(); return; }
     if (ev.target.closest('[data-x]')) intentarCerrar();
     if (ev.target.closest('[data-del]')) borrar();
@@ -221,6 +258,8 @@ export function abrirFormulario({ tipo = 'entrada', mov = null, preset = null } 
     sucio = true;
     if (ev.target.name === 'formaPago') formaManual = true;
     if (ev.target.name === 'origen') { leer(); pintarExtra(); pintarPreview(); return; }
+    // Categoría automática: al terminar de escribir el comercio o la nota, si el usuario no eligió una
+    if ((ev.target.name === 'contraparte' || ev.target.name === 'nota') && !catManual) { leer(); if (aplicarSugerencia()) { pintarCategorias(); pintarExtra(); pintarPreview(); } return; }
     // Al cambiar la cuenta, la forma de pago la sigue (efectivo, tarjeta...), salvo que el usuario la haya elegido
     if (ev.target.name === 'cuenta' && !formaManual) {
       draft.formaPago = formaDeCuenta(getEstado().cuentas.find((c) => c.id === ev.target.value), draft.tipo);
