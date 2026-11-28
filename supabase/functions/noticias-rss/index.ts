@@ -4,7 +4,7 @@
 // y escribe un resumen propio de una o dos frases. Se publica título, resumen y enlace a la fuente.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import Anthropic from 'npm:@anthropic-ai/sdk@^0.136.0';
-import { FUENTES_RSS, leerFuente, sinRepetir, filasDesde, HERRAMIENTA_CLASIFICAR, INSTRUCCIONES_CLASIFICAR } from '../_shared/rss.js';
+import { FUENTES_RSS, leerFuente, sinRepetir, filasDesde, imagenDePagina, HERRAMIENTA_CLASIFICAR, INSTRUCCIONES_CLASIFICAR } from '../_shared/rss.js';
 
 const MODELO = Deno.env.get('MODELO_NOTICIAS') ?? 'claude-haiku-5-5';
 const MAX_POR_FUENTE = 15;
@@ -13,6 +13,7 @@ const LOTE = 30;
 const DIAS = 3; // solo notas recientes
 const DIAS_OFICIAL = 10; // los comunicados oficiales salen con menos frecuencia
 const CONSERVAR_DIAS = 45;
+const MAX_PAGINAS = 20; // páginas de notas que se abren por corrida para buscar su imagen
 // USD por millón de tokens (Haiku), solo para llevar la cuenta en noticias_corridas
 const PRECIO = { entrada: Number(Deno.env.get('PRECIO_ENTRADA_NOTICIAS') ?? 0.10), salida: Number(Deno.env.get('PRECIO_SALIDA_NOTICIAS') ?? 0.50) };
 
@@ -104,6 +105,20 @@ Deno.serve(async (req) => {
       errores.push(`ia: ${(e as { status?: number })?.status ?? (e as Error)?.message}`);
     }
   }
+
+  // Notas publicadas recientes que siguen sin imagen: se toma la de la página de la nota (og:image), pocas por corrida
+  const { data: faltantes } = await admin.from('noticias').select('enlace').eq('publicada', true).is('imagen', null)
+    .not('enlace', 'is', null).gte('fecha', desde(10)).order('fecha', { ascending: false }).limit(MAX_PAGINAS);
+  await Promise.all((faltantes ?? []).map(async ({ enlace }) => {
+    try {
+      const r = await fetch(enlace, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; CuenfisNoticias/1.0)', Accept: 'text/html' }, signal: AbortSignal.timeout(8000) });
+      if (!r.ok) return;
+      const imagen = imagenDePagina((await r.text()).slice(0, 300000));
+      if (!imagen) return;
+      const { error } = await admin.from('noticias').update({ imagen }).eq('enlace', enlace).is('imagen', null);
+      if (!error) imagenesPuestas++;
+    } catch { /* la nota se queda sin imagen */ }
+  }));
 
   // Limpieza: lo automático viejo ya no se muestra
   const viejo = new Date(Date.now() - CONSERVAR_DIAS * 864e5).toISOString().slice(0, 10);

@@ -120,3 +120,13 @@ describe('Imagen de cada noticia', () => {
     expect(filas.map((f) => f.imagen)).toEqual(['https://medio.mx/f.jpg', null]);
   });
 });
+
+describe('Imagen desde la página de la nota', () => {
+  it('toma og:image o twitter:image, con comillas dobles o simples', async () => {
+    const { imagenDePagina } = await import('../supabase/functions/_shared/rss.js');
+    expect(imagenDePagina('<head><meta property="og:title" content="x"><meta property="og:image" content="https://imagenes.eleconomista.com.mx/files/og_thumbnail/a.jpg"></head>')).toBe('https://imagenes.eleconomista.com.mx/files/og_thumbnail/a.jpg');
+    expect(imagenDePagina("<meta content='https://medio.mx/t.png' name='twitter:image'>")).toBe('https://medio.mx/t.png');
+    expect(imagenDePagina('<meta property="og:image" content="http://medio.mx/a.jpg">')).toBeNull();
+    expect(imagenDePagina('<html>sin meta</html>')).toBeNull();
+  });
+});
