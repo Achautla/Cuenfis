@@ -16,6 +16,8 @@ import { ym } from '../core/motor.js';
 import { moduloActivo } from '../core/modulos.js';
 import { sugerenciaDe } from '../core/autocategoria.js';
 import { leerXmlCfdi, movimientoDeCfdi } from '../core/xml-cfdi.js';
+import { leerTicket } from '../core/ticket.js';
+import { leerQrCfdi } from '../ia/cfdi.js';
 
 const MESES_MSI = [3, 6, 9, 10, 12, 13, 18, 24];
 import '../styles/views/movimiento-form.css';
@@ -43,6 +45,7 @@ export function abrirFormulario({ tipo = 'entrada', mov = null, preset = null } 
   };
   let repetir = '';
   let confirmarNegativo = false;
+  let fotoLeida = null; // foto del ticket leído: se guarda junto con el movimiento
   let catManual = !!mov || !!preset?.categoria; // la categoría automática no pisa una elegida por el usuario
   let sugerida = null;
 
@@ -51,7 +54,7 @@ export function abrirFormulario({ tipo = 'entrada', mov = null, preset = null } 
     <div class="dlg-head"><h2>${mov ? 'Editar movimiento' : 'Registrar movimiento'}</h2>
       <button type="button" class="btn ghost icon" data-x aria-label="Cerrar">${icon('x')}</button></div>
     <div class="dlg-body">
-      ${mov ? '' : `<div class="mf-xml"><label class="btn sm ghost">${icon('file')}<span>Leer XML de factura o nómina</span><input type="file" id="xmlCfdi" accept=".xml,text/xml,application/xml" hidden /></label><span class="hint" id="xmlInfo" aria-live="polite"></span></div>`}
+      ${mov ? '' : `<div class="mf-xml"><label class="btn sm ghost">${icon('camera')}<span>Leer ticket o PDF</span><input type="file" id="ticketArch" accept="image/*,application/pdf" hidden /></label><label class="btn sm ghost">${icon('file')}<span>Leer XML</span><input type="file" id="xmlCfdi" accept=".xml,text/xml,application/xml" hidden /></label><span class="hint" id="xmlInfo" aria-live="polite"></span></div>`}
       <div class="seg full" role="group" aria-label="Tipo" id="fTipo">${Object.entries(TIPOS).map(([k, [t, i]]) =>
         `<button type="button" data-t="${k}" aria-pressed="${draft.tipo === k}">${icon(i)}${t}</button>`).join('')}</div>
       <label class="field amount-field"><span id="lblMonto">Monto</span>
@@ -202,6 +205,42 @@ export function abrirFormulario({ tipo = 'entrada', mov = null, preset = null } 
   };
   todo();
 
+  // Lector propio: foto del ticket (en el teléfono) o PDF; se entienden total, fecha, comercio y folio
+  $('#ticketArch', d)?.addEventListener('change', async (ev) => {
+    const file = ev.target.files?.[0]; ev.target.value = '';
+    if (!file) return;
+    const info = $('#xmlInfo', d);
+    info.textContent = 'Leyendo…';
+    let texto = '', qr = null;
+    try {
+      const lector = await import('../lector/leer.js');
+      if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name)) {
+        texto = await lector.textoDePdf(file, 3);
+        if (!texto.trim()) { info.textContent = 'Ese PDF es una imagen escaneada. Tómale una foto o usa el XML de la factura.'; return; }
+      } else {
+        const r = await lector.textoDeFoto(file);
+        texto = r.texto; qr = r.qr ? leerQrCfdi(r.qr) : null; fotoLeida = r.blob;
+        if (!texto && !qr) { info.textContent = lector.puedeLeerFotos() ? 'No encontramos texto. Prueba con más luz y el ticket derecho.' : 'Leer fotos de tickets funciona en la app de Android. Aquí puedes usar el XML o el PDF de la factura.'; return; }
+      }
+    } catch (e) { info.textContent = 'No pudimos leer ese archivo.'; toast(e?.message || 'No pudimos leer ese archivo', icon('alert')); return; }
+    const t = leerTicket(texto, hoyISO());
+    leer();
+    draft.tipo = 'salida';
+    const monto = qr?.total ?? t.monto;
+    if (monto) draft.monto = monto;
+    if (t.fecha) draft.fecha = t.fecha;
+    if (t.comercio) draft.contraparte = t.comercio;
+    const uuid = qr?.uuid ?? t.uuid;
+    if (uuid) { draft.uuid = uuid; draft.cfdi = true; }
+    catManual = false; sugerida = null; aplicarSugerencia();
+    f.monto.value = draft.monto; f.fecha.value = draft.fecha;
+    $$('#fTipo button', d).forEach((b) => b.setAttribute('aria-pressed', b.dataset.t === draft.tipo));
+    sucio = true;
+    todo();
+    const dudas = [!monto && 'el total', !t.fecha && 'la fecha', !t.comercio && 'el comercio'].filter(Boolean);
+    info.textContent = `Leído${monto ? `: ${money(monto)}` : ''}${t.comercio ? ` en ${t.comercio}` : ''}${t.fecha ? `, ${fechaLarga(t.fecha)}` : ''}.${dudas.length ? ` No encontramos ${dudas.join(', ')}: escríbelo.` : ''}${!qr && monto && !t.confianza.monto ? ' Revisa el total: no vimos la palabra TOTAL.' : ''} Revisa todo antes de guardar.`;
+  });
+
   // Leer el XML de un CFDI (factura emitida o recibida, o recibo de nómina) y llenar el formulario
   $('#xmlCfdi', d)?.addEventListener('change', async (ev) => {
     const file = ev.target.files?.[0]; ev.target.value = '';
@@ -296,6 +335,7 @@ export function abrirFormulario({ tipo = 'entrada', mov = null, preset = null } 
     const quitados = Object.fromEntries(Object.keys(mov ?? {}).filter((k) => !(k in limpio) && !['id', 'historial'].includes(k)).map((k) => [k, undefined]));
     if (mov) aplicar((s) => editarMovimiento(s, mov.id, { ...quitados, ...limpio }));
     else aplicar((s) => agregarMovimiento(s, limpio));
+    if (!mov && fotoLeida) guardarFoto(draft.id, fotoLeida).catch(() => {});
     if (!mov && repetir) {
       const { id, fecha, historial, uuid, ...plantilla } = limpio;
       aplicar((s) => guardarRecurrente(s, { nombre: limpio.nota || limpio.contraparte || (limpio.categoria ? categoria(limpio.categoria).nombre : 'Transferencia'),

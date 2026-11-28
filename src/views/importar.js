@@ -4,6 +4,7 @@ import { getEstado, aplicar } from '../data/store.js';
 import { CATEGORIAS, categoria } from '../data/catalogo.js';
 import { categoriasDisponibles } from '../core/regimen.js';
 import { leerCsv, detectarColumnas, propuestas } from '../core/importar.js';
+import { filasDeEstadoPdf } from '../core/ticket.js';
 import { agregarMovimiento, nuevoId } from '../data/acciones.js';
 import { icon } from '../ui/icons.js';
 import { $, esc, money, fechaCorta, toast } from '../ui/dom.js';
@@ -38,7 +39,7 @@ function tabla(perfil) {
       <span class="imp-main"><b>${esc(p.contraparte || 'Sin descripción')}</b>
         <span class="small muted">${esc(fechaCorta(p.fecha))}${p.duplicado ? ' · <span class="chip warn">Ya registrado</span>' : ''}${p.sugerida ? ` · ${p.sugerida === 'regla' ? 'categoría por tu regla' : 'categoría por tu historial'}` : ''}</span>
         <select data-cat aria-label="Categoría"><option value="">${p.tipo === 'entrada' ? 'Otro ingreso' : 'Otro gasto'} (elige)</option>${cats.map((c) => `<option value="${c.id}" ${c.id === cat ? 'selected' : ''}>${esc(c.nombre)}</option>`).join('')}</select></span>
-      <span class="num ${p.tipo === 'entrada' ? 'pos' : ''}">${p.tipo === 'entrada' ? '+' : '−'}${money(p.monto)}</span></li>`;
+      <button type="button" class="imp-monto num ${p.tipo === 'entrada' ? 'pos' : ''}" data-flip title="Tocar para cambiar entre entrada y salida">${p.tipo === 'entrada' ? '+' : '−'}${money(p.monto)}</button></li>`;
   }).join('')}</ul>`;
 }
 
@@ -50,14 +51,14 @@ export function render(main) {
   const dups = st.props.filter((p) => p.duplicado).length;
 
   main.innerHTML = `<section class="view importar">
-    <div class="page-head"><div><h1>Importar estado de cuenta</h1><p class="sub">Sube el CSV que descargas de tu banco, revisa y guarda. Los que ya registraste no se duplican.</p></div></div>
+    <div class="page-head"><div><h1>Importar estado de cuenta</h1><p class="sub">Sube el CSV o el PDF de tu banco, revisa y guarda. Los que ya registraste no se duplican.</p></div></div>
     <div class="card">
       <div class="imp-top">
         <label class="field"><span>Cuenta</span><select id="impCta">${cuentas.map((c) => `<option value="${esc(c.id)}" ${c.id === st.cuenta ? 'selected' : ''}>${esc(c.nombre)}</option>`).join('')}</select></label>
-        <label class="btn">${icon('upload')}<span>${st.filas ? 'Elegir otro archivo' : 'Elegir archivo CSV'}</span><input type="file" id="impArch" accept=".csv,.txt,text/csv,text/plain" hidden /></label>
+        <label class="btn">${icon('upload')}<span>${st.filas ? 'Elegir otro archivo' : 'Elegir CSV o PDF'}</span><input type="file" id="impArch" accept=".csv,.txt,.pdf,text/csv,text/plain,application/pdf" hidden /></label>
       </div>
       ${st.filas ? `<p class="small muted">${esc(st.nombre)} · ${st.filas.length - (st.mapa.encabezado ? 1 : 0)} renglones${st.errores.length ? ` · ${st.errores.length} sin fecha o monto, se omiten` : ''}${dups ? ` · ${dups} ya registrados` : ''}</p>${columnas()}`
-        : `<p class="small muted">En la app o portal de tu banco busca «Descargar movimientos» o «Exportar» y elige CSV o Excel guardado como CSV. El archivo no sale de tu dispositivo.</p>`}
+        : `<p class="small muted">En la app o portal de tu banco busca «Descargar movimientos» o «Exportar» y elige CSV. También puedes subir el PDF del estado de cuenta: el lector de la app saca los movimientos. El archivo no sale de tu dispositivo.</p>`}
     </div>
     ${st.filas ? `<div class="card">
       <div class="card-head"><h2>Revisa antes de guardar</h2><span class="spacer"></span>
@@ -73,9 +74,19 @@ export function render(main) {
     const file = ev.target.files?.[0]; ev.target.value = '';
     if (!file) return;
     if (file.size > 5e6) { toast('El archivo es muy grande (más de 5 MB).', icon('alert')); return; }
-    const filas = leerCsv(await file.text());
+    let filas, mapa = null;
+    if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name)) {
+      toast('Leyendo el PDF…', icon('file'));
+      let texto = '';
+      try { texto = await (await import('../lector/leer.js')).textoDePdf(file); } catch { toast('No pudimos abrir ese PDF.', icon('alert')); return; }
+      if (!texto.trim()) { toast('Ese PDF es una imagen escaneada: descarga el CSV de tu banco.', icon('alert')); return; }
+      const datos = filasDeEstadoPdf(texto, new Date().getFullYear());
+      if (!datos.length) { toast('No encontramos movimientos en ese PDF. Prueba con el CSV de tu banco.', icon('alert')); return; }
+      filas = [['Fecha', 'Descripción', 'Monto'], ...datos];
+      mapa = { encabezado: true, fecha: 0, descripcion: 1, monto: 2, cargo: -1, abono: -1 };
+    } else filas = leerCsv(await file.text());
     if (filas.length < 1) { toast('El archivo está vacío.', icon('alert')); return; }
-    st.filas = filas; st.nombre = file.name; st.mapa = detectarColumnas(filas);
+    st.filas = filas; st.nombre = file.name; st.mapa = mapa ?? detectarColumnas(filas);
     st.invertir = st.mapa.cargo < 0 && st.mapa.abono < 0 && getEstado().cuentas.find((c) => c.id === st.cuenta)?.tipo === 'credito';
     recalcular();
     if (!st.props.length) toast('No encontramos fechas y montos. Elige las columnas a mano.', icon('alert'));
@@ -88,6 +99,7 @@ export function render(main) {
     const p = st.props[+li.dataset.i];
     li.querySelector('[data-inc]').onchange = (ev) => { p.incluir = ev.target.checked; render(main); };
     li.querySelector('[data-cat]').onchange = (ev) => { p.categoria = ev.target.value || null; p.sugerida = null; };
+    li.querySelector('[data-flip]').onclick = () => { p.tipo = p.tipo === 'entrada' ? 'salida' : 'entrada'; p.categoria = null; p.sugerida = null; render(main); };
   });
   $('#impTodos', main)?.addEventListener('click', () => {
     const todos = st.props.every((p) => p.incluir || p.duplicado);

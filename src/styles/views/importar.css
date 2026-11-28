@@ -11,5 +11,7 @@
 .imp-main { display: grid; gap: 4px; min-width: 0; }
 .imp-main b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .imp-main select { max-width: 100%; min-height: 36px; padding: 4px 8px; font-size: 14px; }
-.imp-lista .num { font-weight: 600; white-space: nowrap; }
+
 .imp-pie { display: flex; gap: 10px; align-items: center; margin-top: 14px; flex-wrap: wrap; }
+.imp-monto { border: 0; background: none; padding: 2px 0; font: inherit; font-weight: 600; color: var(--ink); cursor: pointer; white-space: nowrap; text-decoration: underline dotted var(--line); text-underline-offset: 4px; }
+.imp-monto.pos { color: var(--in); }
