@@ -3,6 +3,7 @@ import { estadoTarjeta, estadoPrestamo } from '../core/deudas.js';
 import { moduloActivo } from '../core/modulos.js';
 import { INSTITUCIONES, PRODUCTOS, puedeRendir, cuentaRinde, estadoRendimiento, resumenRendimientos } from '../core/rendimientos.js';
 import { TIPOS_CUENTA } from '../data/catalogo.js';
+import { compararEstrategias } from '../core/salir-deudas.js';
 import * as indicadores from '../data/indicadores.js';
 import { icon } from '../ui/icons.js';
 import { $, esc, money, pct, fechaLarga, toast } from '../ui/dom.js';
@@ -125,6 +126,39 @@ function rendimientosHTML(foto) {
     <div class="notice">${icon('book')}<span><b>Los intereses se consideran en tu anual.</b>Tu banco o SOFIPO te retiene ISR sobre el capital (${fmtPct(res.cuentas[0]?.tasaRetencion ?? 0.009)} anual en ${y}) y en febrero te da una constancia con el interés real y lo retenido. Registra cada rendimiento con lo que llegó a tu cuenta y, si lo sabes, el ISR retenido. Por ahora Cuenfis solo te informa: no suma los intereses a tu cálculo de la anual.</span></div>`;
 }
 
+const meses = (n) => (n == null ? 'nunca' : n < 12 ? `${n} ${n === 1 ? 'mes' : 'meses'}` : `${Math.floor(n / 12)} ${n < 24 ? 'año' : 'años'}${n % 12 ? ` y ${n % 12} ${n % 12 === 1 ? 'mes' : 'meses'}` : ''}`);
+
+function planHTML(foto) {
+  const plan = getEstado().planDeudas ?? {};
+  const extra = Number(plan.extra) || 0;
+  const r = compararEstrategias(foto, extra);
+  const col = (k, titulo, texto) => {
+    const s = r[k];
+    return `<div class="pl-op ${r.mejor === k ? 'mejor' : ''}"><span class="pl-t">${titulo}${r.mejor === k ? ' <span class="chip ok">Te conviene</span>' : ''}</span>
+      <small>${texto}</small>
+      ${s.nunca ? `<b class="neg">No terminas</b><small>El pago no alcanza a cubrir los intereses.</small>`
+        : `<b class="num">${meses(s.meses)}</b><small>Intereses: <span class="num">${money(s.intereses)}</span></small>
+        ${k !== 'minimos' ? `<ol class="pl-orden">${s.orden.map((o) => `<li>${esc(o.nombre)} <span class="muted">· mes ${o.mes}</span></li>`).join('')}</ol>` : ''}`}
+    </div>`;
+  };
+  return `<article class="card plan-deudas">
+    <div class="card-head"><span class="d-ico">${icon('target')}</span><div><h2>Plan para salir de deudas</h2><span class="small muted">Con un monto fijo al mes, ¿cuál pagas primero?</span></div></div>
+    ${r.vacio ? `<p class="small muted">${r.faltanDatos.length ? `Captura la tasa anual${r.faltanDatos.some((d) => d.tipo === 'prestamo') ? ' y el pago mensual' : ''} de ${esc(r.faltanDatos.map((d) => d.nombre).join(', '))} para armar tu plan.` : 'No tienes deudas con saldo. ¡Bien!'}</p>` : `
+    <form class="pl-form" id="fPlan">
+      <label class="field"><span>Además de los mínimos, puedo pagar al mes</span><input name="extra" type="number" min="0" step="0.01" inputmode="decimal" value="${extra || ''}" placeholder="0" /><span class="hint">Mínimos de hoy: ${money(r.avalancha.presupuesto - extra)} al mes · total con lo extra: ${money(r.avalancha.presupuesto)}</span></label>
+      <button class="btn">${icon('check')}Calcular</button>
+    </form>
+    <div class="pl-ops">
+      ${col('avalancha', 'Primero la más cara', 'La de tasa más alta. Pagas menos intereses.')}
+      ${col('bolaNieve', 'Primero la más chica', 'La de menor saldo. Liquidas una deuda antes y te motiva.')}
+      ${col('minimos', 'Solo los mínimos', 'Para comparar: sin abonar de más.')}
+    </div>
+    ${r.ahorroContraMinimos > 0 ? `<div class="notice">${icon('piggy')}<span><b>Con este plan te ahorras unos ${money(r.ahorroContraMinimos)} de intereses</b>contra pagar solo los mínimos. Cuando termines una deuda, pasa su pago a la siguiente.</span></div>` : ''}
+    ${r.faltanDatos.length ? `<p class="small muted">No entran al plan por falta de datos: ${esc(r.faltanDatos.map((d) => d.nombre).join(', '))}. Captura su tasa${r.faltanDatos.some((d) => d.tipo === 'prestamo') ? ' y pago mensual' : ''}.</p>` : ''}
+    <p class="small muted">Estimado con las tasas que capturaste más IVA en tarjetas, sin comisiones, seguros ni compras nuevas. El mínimo de las tarjetas se toma como el de hoy.</p>`}
+  </article>`;
+}
+
 function adeudosHTML(foto) {
   const tdc = foto.cuentas.filter((c) => c.tipo === 'credito');
   const pres = foto.cuentas.filter((c) => c.tipo === 'prestamo');
@@ -135,6 +169,7 @@ function adeudosHTML(foto) {
       ${tdc.length ? `<div><span>Para no generar intereses este periodo</span><b class="num">${money(porPagar)}</b></div>` : ''}
     </div>
     ${tdc.map((c) => tarjeta(foto, c)).join('')}${pres.map(prestamo).join('')}
+    ${moduloActivo(getEstado(), 'salirDeudas') ? planHTML(foto) : ''}
     <div class="notice">${icon('book')}<span><b>Paga el total, no el mínimo.</b>Si pagas completo el saldo al corte antes de la fecha límite, la tarjeta no te cobra intereses. Pagar transfiriendo desde tu débito no es un gasto: el gasto ya lo registraste al comprar.</span></div>`
     : `<div class="card empty">${icon('credit-card')}<p>No tienes tarjetas de crédito ni préstamos registrados.</p><a class="btn" href="#/ajustes">${icon('plus')}Agregar en Ajustes</a></div>`}
     <p class="disclaimer">Estimaciones con las reglas generales de Banxico. Tu banco puede calcular distinto: confirma con tu estado de cuenta.</p>`;
@@ -143,23 +178,10 @@ function adeudosHTML(foto) {
 export function render(main) {
   const foto = getFoto();
   if (moduloActivo(getEstado(), 'rendimientos')) return renderConPestanas(main, foto);
-  const tdc = foto.cuentas.filter((c) => c.tipo === 'credito');
-  const pres = foto.cuentas.filter((c) => c.tipo === 'prestamo');
-  const total = [...tdc, ...pres].reduce((s, c) => s + Math.max(0, c.saldo), 0);
-  const porPagar = tdc.reduce((s, c) => s + (estadoTarjeta(foto, c).pagoSinIntereses ?? 0), 0);
-
   main.innerHTML = `<section class="view deudas">
     <div class="page-head"><div><h1>Tarjetas y deudas</h1><p class="sub">Cuánto pagar, cuándo y cuánto te cuesta no hacerlo.</p></div></div>
-    ${tdc.length || pres.length ? `<div class="card d-sum">
-      <div><span>Deuda total</span><b class="num">${money(total)}</b></div>
-      ${tdc.length ? `<div><span>Para no generar intereses este periodo</span><b class="num">${money(porPagar)}</b></div>` : ''}
-    </div>
-    ${tdc.map((c) => tarjeta(foto, c)).join('')}${pres.map(prestamo).join('')}
-    <div class="notice">${icon('book')}<span><b>Paga el total, no el mínimo.</b>Si pagas completo el saldo al corte antes de la fecha límite, la tarjeta no te cobra intereses. Pagar transfiriendo desde tu débito no es un gasto: el gasto ya lo registraste al comprar.</span></div>`
-    : `<div class="card empty">${icon('credit-card')}<p>No tienes tarjetas de crédito ni préstamos registrados.</p><a class="btn" href="#/ajustes">${icon('plus')}Agregar en Ajustes</a></div>`}
-    <p class="disclaimer">Estimaciones con las reglas generales de Banxico. Tu banco puede calcular distinto: confirma con tu estado de cuenta.</p>
+    ${adeudosHTML(foto)}
   </section>`;
-
   enlazarAdeudos(main, foto);
 }
 
@@ -208,6 +230,11 @@ function enlazarRendimientos(main, foto) {
 }
 
 function enlazarAdeudos(main, foto) {
+  main.querySelector('#fPlan')?.addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    const extra = Math.max(0, Number(new FormData(ev.target).get('extra')) || 0);
+    aplicar((s) => ({ ...s, planDeudas: { ...(s.planDeudas ?? {}), extra } }));
+  });
   main.querySelectorAll('[data-form]').forEach((f) => (f.onsubmit = (ev) => {
     ev.preventDefault();
     const fd = new FormData(f), c = {};

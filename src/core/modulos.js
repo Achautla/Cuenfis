@@ -17,6 +17,26 @@ export const MODULOS = {
     texto: 'En Tarjetas y deudas aparece la pestaña Rendimientos: cuánto te rinden tus cuentas, la retención de ISR estimada y el aviso de tus constancias de intereses para la anual.',
     ruta: 'deudas',
   },
+  calendario: {
+    nombre: 'Calendario',
+    texto: 'Un mes a la vista con cortes y pagos de tarjetas, declaraciones, recurrentes, cobros y lo que entró y salió cada día.',
+    ruta: 'calendario',
+  },
+  patrimonio: {
+    nombre: 'Patrimonio en el tiempo',
+    texto: 'En Balance, una gráfica de cuánto tienes, cuánto debes y la diferencia al cierre de cada mes.',
+    ruta: 'balance',
+  },
+  salirDeudas: {
+    nombre: 'Plan para salir de deudas',
+    texto: 'En Tarjetas y deudas, compara pagar primero la deuda más cara o la más chica: en cuántos meses terminas y cuánto pagas de intereses.',
+    ruta: 'deudas',
+  },
+  cierre: {
+    nombre: 'Cierre de año',
+    texto: 'En Mi declaración (Anual) y en Avisos de noviembre y diciembre: cuánto te falta para el tope de deducciones y del retiro, y qué CFDI faltan.',
+    ruta: 'declaracion',
+  },
 };
 
 /** ¿Está activa la función `id`? Acepta el estado o la foto (que lleva una copia de los módulos). */

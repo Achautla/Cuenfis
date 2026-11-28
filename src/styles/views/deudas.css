@@ -50,3 +50,17 @@
 .rend .d-form .check { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; }
 .r-ind { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 0 0 12px; }
 .r-ind svg.i { width: 16px; height: 16px; }
+/* Plan para salir de deudas */
+.plan-deudas { display: grid; gap: 12px; }
+.plan-deudas .card-head { margin-bottom: 0; }
+.plan-deudas .d-ico { background: var(--accent); }
+.pl-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; align-items: center; }
+.pl-form .btn { margin-bottom: 14px; }
+.pl-ops { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); }
+.pl-op { border: 1px solid var(--line); border-radius: var(--r-md); padding: 12px 14px; display: grid; gap: 4px; align-content: start; }
+.pl-op.mejor { border-color: var(--in); background: var(--in-soft); }
+.pl-t { font-weight: 600; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.pl-op small { font-size: 12px; color: var(--ink-3); }
+.pl-op b { font-size: 20px; }
+.pl-orden { margin: 4px 0 0; padding-left: 18px; font-size: 13px; }
+@media (min-width: 900px) { .pl-ops { grid-template-columns: repeat(3, minmax(0, 1fr)); } }

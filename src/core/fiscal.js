@@ -9,6 +9,16 @@ export function params(anio) {
 export const r2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
 export const umaAnual = (p) => p.uma.diaria * 365;
 
+/**
+ * Cambia {umaN} en un texto de ayuda por N UMA anuales en pesos del año, desde los parámetros (no escritos a mano).
+ * "{uma3}" → "$128,449 en 2026 con la UMA de $117.31 diarios"
+ */
+export function conUma(texto, anio) {
+  const p = params(anio);
+  const f = (n, d = 0) => '$' + Number(n).toLocaleString('es-MX', { minimumFractionDigits: d, maximumFractionDigits: d });
+  return String(texto ?? '').replace(/\{uma(\d+)\}/g, (_, n) => `${f(Math.round(umaAnual(p) * Number(n)))} en ${anio} con la UMA de ${f(p.uma.diaria, 2)} diarios`);
+}
+
 /** Redondeo del art. 20 CFF: de 1 a 50 centavos baja al peso; de 51 a 99 sube. */
 export function redondeoSat(x) {
   const n = r2(Number(x) || 0);

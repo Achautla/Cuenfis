@@ -20,3 +20,19 @@
 .cuadrar-grid { display: grid; gap: 0 12px; grid-template-columns: 1fr; }
 @media (min-width: 700px) { .cuadrar-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 #cuadrarInfo { margin: 2px 0 12px; }
+/* Patrimonio en el tiempo */
+.pt-res { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); margin-bottom: 12px; }
+.pt-res span { display: block; font-size: 12px; color: var(--ink-3); }
+.pt-res b { font-size: 20px; }
+.pt-res small { display: block; font-size: 12px; color: var(--ink-3); }
+.pt-svg { width: 100%; height: auto; display: block; overflow: visible; }
+.pt-svg polyline { fill: none; stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; }
+.pt-svg circle { stroke: none; }
+.pt-svg .pt-tengo { stroke: var(--in); } .pt-svg circle.pt-tengo { fill: var(--in); }
+.pt-svg .pt-debo { stroke: var(--out); } .pt-svg circle.pt-debo { fill: var(--out); }
+.pt-svg .pt-neto { stroke: var(--navy); stroke-width: 3; } .pt-svg circle.pt-neto { fill: var(--navy); }
+.pt-cero { stroke: var(--line); stroke-dasharray: 3 3; }
+.pt-ejes { display: flex; justify-content: space-between; margin-top: 4px; font-size: 11px; }
+.pt-ley { margin-top: 8px; }
+.pt-ley i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
+.pt-ley i.pt-tengo { background: var(--in); } .pt-ley i.pt-debo { background: var(--out); } .pt-ley i.pt-neto { background: var(--navy); }

@@ -7,6 +7,7 @@ import { agregarMovimiento, editarMovimiento, borrarMovimiento, guardarRecurrent
 import { getEstado, getFoto, aplicar } from '../data/store.js';
 import { icon } from '../ui/icons.js';
 import { $, $$, esc, money, hoyISO, toast, fechaLarga, nombreMes } from '../ui/dom.js';
+import { conUma } from '../core/fiscal.js';
 import { confirmar } from '../ui/confirmar.js';
 import { desgloseHTML, detalleTexto, chipsFiscales } from './comun.js';
 import { cruceDeUmbral } from '../core/presupuestos.js';
@@ -116,7 +117,7 @@ export function abrirFormulario({ tipo = 'entrada', mov = null, preset = null } 
       const cobro = categoriaDeCobro(perfil, draft.fecha, CATEGORIAS);
       h += `<label class="field"><span>¿Qué es este dinero?</span><select name="origen"><option value="">Elige una opción</option>${Object.entries(ORIGENES_LIBRE).map(([k, x]) =>
         `<option value="${k}" ${draft.origen === k ? 'selected' : ''}>${esc(x.nombre)}</option>`).join('')}</select>
-        ${o ? `<span class="hint">${esc(o.texto)} Es una guía general: confírmalo con el SAT o con un contador.</span>` : '<span class="hint">Con esto sabemos si se declara, si está exento o si solo se informa en tu anual.</span>'}</label>`;
+        ${o ? `<span class="hint">${esc(conUma(o.texto, +String(draft.fecha ?? hoyISO()).slice(0, 4)))} Es una guía general: confírmalo con el SAT o con un contador.</span>` : '<span class="hint">Con esto sabemos si se declara, si está exento o si solo se informa en tu anual.</span>'}</label>`;
       if (draft.origen === 'intereses') h += `<label class="field"><span>ISR que te retuvieron (opcional)</span><input name="isrRetenido" type="number" step="0.01" min="0" inputmode="decimal" value="${esc(draft.isrRetenido ?? '')}" />
         <span class="hint">Viene en tu estado de cuenta o en la constancia. En el monto captura lo que llegó a tu cuenta.</span></label>`;
       if (draft.origen === 'actividad' && cobro) h += `<button type="button" class="btn sm" data-c="${cobro.id}" style="margin:-6px 0 14px">${icon('receipt')}Cambiar a ${esc(cobro.nombre)}</button>`;
