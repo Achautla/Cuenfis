@@ -17,3 +17,6 @@
 .b-list .num { font-weight: 600; }
 .b-ico { width: 36px; height: 36px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--line); display: grid; place-items: center; color: var(--ink-2); }
 .balance .card-head h2 { display: inline-flex; align-items: center; gap: 8px; }
+.cuadrar-grid { display: grid; gap: 0 12px; grid-template-columns: 1fr; }
+@media (min-width: 700px) { .cuadrar-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+#cuadrarInfo { margin: 2px 0 12px; }

@@ -12,6 +12,9 @@ import { desgloseHTML, detalleTexto, chipsFiscales } from './comun.js';
 import { cruceDeUmbral } from '../core/presupuestos.js';
 import { sonar, sonarMovimiento } from '../ui/sonidos.js';
 import { ym } from '../core/motor.js';
+import { moduloActivo } from '../core/modulos.js';
+
+const MESES_MSI = [3, 6, 9, 10, 12, 13, 18, 24];
 import '../styles/views/movimiento-form.css';
 
 const dlg = () => $('#dlg');
@@ -54,7 +57,7 @@ export function abrirFormulario({ tipo = 'entrada', mov = null, preset = null } 
       </div>
       <div id="zonaCat"></div>
       <div id="zonaExtra"></div>
-      ${mov ? '' : `<label class="field" id="zonaRep"><span>Repetir</span><select name="repetir"><option value="">Solo esta vez</option><option value="mensual">Cada mes, el mismo día</option><option value="quincenal">Cada quincena (15 y fin de mes)</option><option value="semanal">Cada semana</option></select>
+      ${mov ? '' : `<label class="field" id="zonaRep"><span>Repetir</span><select name="repetir"><option value="">Solo esta vez</option><option value="mensual">Cada mes, el mismo día</option><option value="quincenal">Cada quincena (15 y fin de mes)</option><option value="semanal">Cada semana</option><option value="anual">Cada año, la misma fecha</option></select>
         <span class="hint">Para renta, nómina o suscripciones. Te pediremos confirmarlo cada vez, con el monto real.</span></label>`}
       <div id="preview" aria-live="polite"></div>
     </div>
@@ -76,6 +79,9 @@ export function abrirFormulario({ tipo = 'entrada', mov = null, preset = null } 
     if (fd.has('tasaIva')) { const v = fd.get('tasaIva'); draft.tasaIva = v === 'exento' ? 'exento' : Number(v); }
     draft.cfdi = fd.has('cfdi') ? true : (f.querySelector('[name=cfdi]') ? false : draft.cfdi);
     for (const k of ['sueldoBruto', 'isrRetenidoNomina']) if (fd.has(k)) draft[k] = fd.get(k) === '' ? undefined : Number(fd.get(k));
+    // Meses sin intereses: solo en salidas con tarjeta de crédito y con la función activa (apagada, no se toca lo guardado)
+    if (f.querySelector('[name=msiOn]')) draft.msi = fd.has('msiOn') ? Number(fd.get('msiMeses')) : undefined;
+    else if (moduloActivo(getEstado(), 'msi')) draft.msi = undefined;
     // Solo se guardan si la categoría los pide: qué es un Otro ingreso, y alumno y nivel de una colegiatura
     for (const k of ['origen', 'alumno', 'nivel']) draft[k] = fd.has(k) && fd.get(k) !== '' ? String(fd.get(k)).trim() : undefined;
     if (f.querySelector('[name=aj_subtotal]')) {
@@ -129,6 +135,11 @@ export function abrirFormulario({ tipo = 'entrada', mov = null, preset = null } 
           <p class="hint" style="margin:6px 0 14px">${draft.pagador === 'pm' ? 'Una empresa (persona moral) te retiene 1.25% de ISR y 2/3 del IVA. Captura lo que llegó a tu cuenta.' : 'Captura lo que llegó a tu cuenta, con IVA incluido.'}</p>`;
       }
       h += `<div class="cols-2"><label class="field"><span>Forma de pago</span><select name="formaPago">${Object.entries(FORMAS_PAGO).map(([k, t]) => `<option value="${k}" ${draft.formaPago === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`;
+      const cta = getEstado().cuentas.find((c) => c.id === draft.cuenta);
+      if (draft.tipo === 'salida' && cta?.tipo === 'credito' && moduloActivo(getEstado(), 'msi')) {
+        h += `</div><div class="cols-2 msi-row"><label class="check"><input type="checkbox" name="msiOn" ${Number(draft.msi) > 1 ? 'checked' : ''}/> <span>Compra a meses sin intereses<small>El pago para no generar intereses sumará solo la mensualidad.</small></span></label>
+          <label class="field"><span>Meses</span><select name="msiMeses">${MESES_MSI.map((n) => `<option value="${n}" ${Number(draft.msi) === n ? 'selected' : ''}>${n} meses${draft.monto > 0 ? ` de ${money(Math.round(draft.monto / n * 100) / 100)}` : ''}</option>`).join('')}</select></label>`;
+      }
       if (conIva) h += `<label class="field"><span>IVA</span><select name="tasaIva">${[[0.16, '16%'], [0.08, '8% (frontera)'], [0, '0%'], ['exento', 'Exento']].map(([v, t]) => `<option value="${v}" ${String(draft.tasaIva) === String(v) ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`;
       h += '</div>';
       if (conIva || (cat?.clase === 'ingreso')) {
@@ -276,10 +287,17 @@ export function abrirDetalle(id) {
       <figure class="mov-foto" id="movFoto" hidden><figcaption class="small muted">Foto del ticket, guardada solo en este dispositivo.</figcaption></figure>
       ${hist ? `<details class="more"><summary>Historial de cambios</summary><ul class="hist">${hist}</ul></details>` : ''}
     </div>
-    <div class="dlg-foot"><label class="btn ghost" id="movFotoBtn">${icon('camera')}<span>Agregar foto</span><input type="file" accept="image/*" capture="environment" hidden /></label><span class="spacer"></span>${m.categoria === 'impuestos' ? '<span class="small muted">Se edita desde Mi declaración.</span>' : `<button class="btn primary" data-edit>${icon('edit')}Editar</button>`}</div>`;
+    <div class="dlg-foot"><label class="btn ghost" id="movFotoBtn">${icon('camera')}<span>Agregar foto</span><input type="file" accept="image/*" capture="environment" hidden /></label><span class="spacer"></span>${m.categoria === 'impuestos' ? '<span class="small muted">Se edita desde Mi declaración.</span>' : m.categoria === 'ajuste_saldo' ? `<button class="btn danger" data-del-aj>${icon('trash')}Borrar ajuste</button>` : `<button class="btn primary" data-edit>${icon('edit')}Editar</button>`}</div>`;
   d.onclick = (ev) => {
     if (ev.target.closest('[data-x]')) { d.onclick = null; cerrar(); }
     if (ev.target.closest('[data-edit]')) { d.onclick = null; abrirFormulario({ mov: getEstado().movimientos.find((x) => x.id === id) }); }
+    if (ev.target.closest('[data-del-aj]')) borrarAjuste();
+  };
+  const borrarAjuste = async () => {
+    const cta = foto.cuentas.find((c) => c.id === m.cuenta);
+    if (!(await confirmar({ titulo: '¿Borrar este ajuste de saldo?', accion: 'Borrar ajuste',
+      efectos: [`El saldo de ${cta?.nombre ?? 'la cuenta'} vuelve a como estaba antes de cuadrarlo (${(m.tipo === 'entrada') !== !!cta?.esDeuda ? '−' : '+'}${money(m.monto)}${cta?.esDeuda ? ' en lo que debes' : ''}).`, 'No cambia ningún gasto, ingreso ni impuesto.'] }))) return;
+    d.onclick = null; aplicar((s) => borrarMovimiento(s, id)); cerrar(); toast('Ajuste borrado', icon('trash'));
   };
   const fig = d.querySelector('#movFoto'), btnFoto = d.querySelector('#movFotoBtn');
   const pintarFoto = async () => {

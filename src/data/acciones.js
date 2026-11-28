@@ -1,5 +1,6 @@
 // Acciones puras sobre el estado. Devuelven un estado nuevo; la persistencia vive en store.js.
 import { calcular } from '../core/motor.js';
+import { ESQUEMA } from './migraciones.js';
 
 export const nuevoId = () => (globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`);
 
@@ -28,6 +29,23 @@ export function borrarMovimiento(estado, id) {
     // Si era el cobro de una factura, la factura vuelve a "por cobrar"
     facturas: (estado.facturas ?? []).map((f) => (f.movId === id ? { ...f, estado: 'pendiente', movId: undefined, cobradaEl: undefined } : f)),
   };
+}
+
+/* ---------- Cuadrar saldo ---------- */
+
+/**
+ * Registra un ajuste para que el saldo de una cuenta quede igual al que muestra el banco.
+ * `saldoApp` es el saldo que calcula la app en `fecha`. En una tarjeta o préstamo el saldo es lo que debes.
+ * No cuenta como gasto ni como ingreso. Devuelve el mismo estado si no hay diferencia.
+ */
+export function cuadrarSaldo(estado, { cuenta, saldoReal, saldoApp, fecha, esDeuda }) {
+  const dif = Math.round((Number(saldoReal) - Number(saldoApp)) * 100) / 100;
+  if (!Number.isFinite(dif) || dif === 0) return estado;
+  // En una cuenta de lo que tienes, subir el saldo es una entrada; en una deuda, subirla es una salida
+  const sube = dif > 0;
+  const tipo = esDeuda ? (sube ? 'salida' : 'entrada') : (sube ? 'entrada' : 'salida');
+  return agregarMovimiento(estado, { tipo, categoria: 'ajuste_saldo', fecha, monto: Math.abs(dif), cuenta,
+    nota: `Ajuste para cuadrar con el banco (saldo real ${Number(saldoReal).toFixed(2)})` });
 }
 
 /* ---------- Recurrentes ---------- */
@@ -125,7 +143,7 @@ export function marcarDeclaracion(estado, clave, nuevoEstado, { cuenta, fecha, h
 
 export function estadoVacio() {
   return {
-    version: 1,
+    version: ESQUEMA,
     perfil: null,
     cuentas: [
       { id: 'efectivo', nombre: 'Efectivo', tipo: 'efectivo', saldoInicial: 0 },
@@ -138,6 +156,7 @@ export function estadoVacio() {
     metas: [],
     facturas: [],
     preferencias: { metaAhorro: 0, diaAviso: 10 },
+    modulos: {},
   };
 }
 
@@ -154,6 +173,7 @@ export function problemaRespaldo(d) {
     if (d[k] != null && !Array.isArray(d[k])) return `la sección "${k}" está dañada`;
   }
   if (d.presupuestos != null && (typeof d.presupuestos !== 'object' || Array.isArray(d.presupuestos))) return 'la sección "presupuestos" está dañada';
+  if (d.modulos != null && (typeof d.modulos !== 'object' || Array.isArray(d.modulos))) return 'la sección "modulos" está dañada';
   const fecha = /^\d{4}-\d{2}-\d{2}$/;
   for (const [i, m] of d.movimientos.entries()) {
     if (!m || typeof m !== 'object') return `el movimiento ${i + 1} está dañado`;

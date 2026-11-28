@@ -121,6 +121,8 @@ export function calcular(estado, hoy) {
         m.delSat = r2(m.isrPend + m.ivaPend);
         m.retenido = r2(d.isrRet + d.ivaRet);
         m.propio = r2(d.subtotal - d.isrRet - m.isrPend);
+      } else if (d.clase === 'ajuste') {
+        m.ivaPend = 0; m.delSat = 0; m.retenido = 0; m.propio = 0; // un ajuste de saldo no es dinero tuyo nuevo
       } else {
         m.ivaPend = 0; m.delSat = 0; m.retenido = d.regimen === 'sueldos' ? d.isrRet : 0;
         m.propio = m.monto; // sueldo neto, otros ingresos, o régimen aún sin cálculo
@@ -183,7 +185,7 @@ export function calcular(estado, hoy) {
     else if (res > lim * 0.8) avisos.push({ nivel: 'info', texto: `Llevas el ${Math.round(res / lim * 100)}% del límite anual de RESICO en ${y} (cuentan también tus sueldos).` });
   }
 
-  const foto = { hoy, perfil, movs, meses, cuentas: saldoCuentas, balance, avisos, pendientesCfdi };
+  const foto = { hoy, perfil, movs, meses, cuentas: saldoCuentas, balance, avisos, pendientesCfdi, modulos: estado.modulos ?? {} };
   foto.periodo = (a, b) => periodo(foto, a, b);
   foto.anual = (y) => anual(foto, y);
   return foto;
@@ -192,8 +194,9 @@ export function calcular(estado, hoy) {
 /** Indicadores de un periodo (todas las pantallas usan esto). */
 export function periodo(foto, a, b) {
   const ms = foto.movs.filter((m) => m.fecha >= a && m.fecha <= b);
-  const entradas = suma(ms.filter((m) => m.tipo === 'entrada'), (m) => m.monto);
-  const salidas = suma(ms.filter((m) => m.tipo === 'salida'), (m) => m.monto);
+  // Los ajustes de saldo (cuadrar con el banco) no son entradas ni salidas de dinero
+  const entradas = suma(ms.filter((m) => m.tipo === 'entrada' && m.d.clase !== 'ajuste'), (m) => m.monto);
+  const salidas = suma(ms.filter((m) => m.tipo === 'salida' && m.d.clase !== 'ajuste'), (m) => m.monto);
   const propios = suma(ms, (m) => m.propio);
   const gastos = suma(ms, (m) => m.gastoReal);
   const delSat = suma(ms, (m) => m.delSat);

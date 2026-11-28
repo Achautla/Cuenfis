@@ -11,6 +11,7 @@ import { $, esc, money, fechaLarga, toast, descargar, hoyISO } from '../ui/dom.j
 import { leyenda } from '../ui/fuente.js';
 import { iaActiva, decidir } from '../ia/consentimiento.js';
 import { borrar as borrarConversacion } from '../ia/conversacion.js';
+import { MODULOS, moduloActivo } from '../core/modulos.js';
 import '../styles/views/ajustes.css';
 
 
@@ -67,6 +68,12 @@ export function render(main) {
       </form>
     </div>
 
+    <div class="card" id="cModulos">
+      <div class="card-head"><h2>Funciones opcionales</h2></div>
+      <p class="small muted" style="margin-bottom:10px">Actívalas solo si las vas a usar. Apagar una no borra lo que registraste con ella.</p>
+      ${Object.entries(MODULOS).map(([k, m]) => `<label class="check"><input type="checkbox" data-mod="${k}" ${moduloActivo(e, k) ? 'checked' : ''}/> <span>${esc(m.nombre)}<small>${esc(m.texto)}</small></span></label>`).join('')}
+    </div>
+
     <div>
       <div class="card">
         <div class="card-head"><h2>Asistente con IA</h2></div>
@@ -99,6 +106,16 @@ export function render(main) {
     <p class="disclaimer">Cuenfis ${version} · Cálculos estimados con ${esc(leyenda(+getFoto().hoy.slice(0, 4)))}, no son asesoría fiscal. <a href="#/legal">Información legal</a></p>
   </section>`;
 
+  main.querySelectorAll('[data-mod]').forEach((ch) => (ch.onchange = async () => {
+    const k = ch.dataset.mod, m = MODULOS[k];
+    if (!ch.checked) {
+      const ok = await confirmar({ titulo: `¿Apagar ${m.nombre}?`, accion: 'Apagar', peligro: false,
+        efectos: ['Dejarás de verla en la app y sus cálculos vuelven a como eran antes.', 'Lo que ya registraste con ella se queda guardado y vuelve a usarse si la activas de nuevo.'] });
+      if (!ok) { ch.checked = true; return; }
+    }
+    aplicar((s) => ({ ...s, modulos: { ...(s.modulos ?? {}), [k]: ch.checked } }));
+    toast(ch.checked ? `${m.nombre}: activada` : `${m.nombre}: apagada`, icon('check-circle'));
+  }));
   $('#sonOn', main)?.addEventListener('change', (ev) => {
     sonidos.guardar({ activo: ev.target.checked });
     $('#sonOps', main).hidden = $('#sonPrueba', main).hidden = !ev.target.checked;

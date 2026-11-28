@@ -1,8 +1,12 @@
-import { getFoto } from '../data/store.js';
+import { getFoto, getEstado, aplicar } from '../data/store.js';
+import { moduloActivo } from '../core/modulos.js';
+import { saldoAl } from '../core/deudas.js';
+import { cuadrarSaldo } from '../data/acciones.js';
+import { confirmar } from '../ui/confirmar.js';
 import { TIPOS_CUENTA } from '../data/catalogo.js';
 import { vigenteEnRango } from '../core/regimen.js';
 import { icon } from '../ui/icons.js';
-import { esc, money, nombreMes, countTo, $ } from '../ui/dom.js';
+import { esc, money, nombreMes, countTo, $, toast, fechaLarga } from '../ui/dom.js';
 import { leyenda } from '../ui/fuente.js';
 import '../styles/views/balance.css';
 
@@ -51,6 +55,18 @@ export function render(main) {
       </div>
     </div>
 
+    ${moduloActivo(getEstado(), 'cuadrar') && foto.cuentas.length ? `<form class="card" id="fCuadrar">
+      <div class="card-head"><h2>${icon('scale')} Cuadrar saldo con el banco</h2></div>
+      <p class="small muted" style="margin-bottom:12px">Escribe el saldo que te muestra tu banco. La diferencia se registra como un ajuste, que no cuenta como gasto ni como ingreso. En una tarjeta o préstamo, escribe lo que debes.</p>
+      <div class="cuadrar-grid">
+        <label class="field"><span>Cuenta</span><select name="cuenta">${foto.cuentas.map((c) => `<option value="${esc(c.id)}">${esc(c.nombre)}</option>`).join('')}</select></label>
+        <label class="field"><span>Fecha del saldo</span><input name="fecha" type="date" required value="${foto.hoy}" max="${foto.hoy}" /></label>
+        <label class="field"><span>Saldo en tu banco</span><input name="saldo" type="number" step="0.01" inputmode="decimal" required /></label>
+      </div>
+      <p class="small" id="cuadrarInfo" aria-live="polite"></p>
+      <button class="btn primary">${icon('check')}Cuadrar saldo</button>
+    </form>` : ''}
+
     ${tuvoResico ? `<div class="card">
       <div class="card-head"><h2>${icon('landmark')} Bolsa SAT</h2></div>
       <p class="small muted" style="margin-bottom:12px">Cada cobro aparta solo su ISR y su IVA en esta bolsa. Se vacía cuando marcas la declaración del mes como pagada.</p>
@@ -63,4 +79,35 @@ export function render(main) {
     <p class="disclaimer">Cálculos estimados con ${esc(leyenda(+getFoto().hoy.slice(0, 4)))}. No sustituyen la asesoría de un contador.</p>
   </section>`;
   const el = $('#balDisp', main); el.dataset.v = 0; countTo(el, b.disponible);
+
+  const fc = $('#fCuadrar', main);
+  if (fc) {
+    const leer = () => {
+      const c = foto.cuentas.find((x) => x.id === fc.cuenta.value);
+      const fecha = fc.fecha.value || foto.hoy;
+      const app = saldoAl(foto, c, fecha);
+      const real = fc.saldo.value === '' ? null : Number(fc.saldo.value);
+      const dif = real == null ? null : Math.round((real - app) * 100) / 100;
+      return { c, fecha, app, real, dif };
+    };
+    const info = () => {
+      const { c, fecha, app, real, dif } = leer();
+      $('#cuadrarInfo', fc).innerHTML = `La app calcula <b class="num">${money(app)}</b>${c.esDeuda ? ' de deuda' : ''} al ${esc(fechaLarga(fecha))}.${real == null ? '' : dif === 0 ? ' Ya cuadra: no hace falta ajuste.' : ` Diferencia: <b class="num">${dif > 0 ? '+' : '−'}${money(Math.abs(dif))}</b>.`}`;
+    };
+    info();
+    fc.addEventListener('input', info);
+    fc.onsubmit = async (ev) => {
+      ev.preventDefault();
+      const { c, fecha, app, real, dif } = leer();
+      if (real == null || !Number.isFinite(real)) { toast('Escribe el saldo que muestra tu banco', icon('alert')); return; }
+      if (dif === 0) { toast('Ya cuadra: no hace falta ajuste', icon('check-circle')); return; }
+      const ok = await confirmar({ titulo: `¿Cuadrar ${c.nombre}?`, accion: 'Registrar ajuste', peligro: false,
+        efectos: [`Se registra un ajuste de ${dif > 0 ? '+' : '−'}${money(Math.abs(dif))} el ${fechaLarga(fecha)}.`,
+          `El saldo de ${c.nombre} quedará en ${money(real)}${c.esDeuda ? ' de deuda' : ''} a esa fecha.`,
+          'No cuenta como gasto ni como ingreso, ni cambia tus impuestos. Puedes borrarlo desde Movimientos.'] });
+      if (!ok) return;
+      aplicar((s) => cuadrarSaldo(s, { cuenta: c.id, saldoReal: real, saldoApp: app, fecha, esDeuda: c.esDeuda }));
+      toast('Saldo cuadrado', icon('check-circle'));
+    };
+  }
 }

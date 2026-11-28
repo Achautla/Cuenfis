@@ -1,6 +1,7 @@
 // Almacén del estado. Hoy guarda en este navegador (localStorage); la sincronización con
 // Supabase se conecta aquí mismo en la fase de "App real" sin tocar las pantallas.
 import { estadoVacio } from './acciones.js';
+import { migrar } from './migraciones.js';
 import { calcular } from '../core/motor.js';
 import { hoyISO } from '../ui/dom.js';
 
@@ -12,7 +13,7 @@ const subs = new Set();
 function cargar() {
   try {
     const raw = localStorage.getItem(CLAVE);
-    if (raw) return { ...estadoVacio(), ...JSON.parse(raw) };
+    if (raw) return migrar({ ...estadoVacio(), version: 1, ...JSON.parse(raw) });
   } catch { /* modo privado o datos dañados */ }
   return estadoVacio();
 }
@@ -47,5 +48,5 @@ export const alRecalcular = (fn) => (vistas.add(fn), () => vistas.delete(fn));
 /** Recalcula la foto sin tocar ni subir tus datos. */
 export function recalcular() { foto = null; vistas.forEach((v) => v()); }
 
-export function reemplazar(nuevo) { aplicar(() => ({ ...estadoVacio(), ...nuevo })); }
+export function reemplazar(nuevo) { aplicar(() => migrar({ ...estadoVacio(), version: 1, ...nuevo })); }
 export function reiniciar() { aplicar(() => estadoVacio()); }

@@ -16,3 +16,7 @@
   .rec-pend .row, .rec-list .row { grid-column: auto; }
   .rec-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
+.rec-cada { flex-wrap: nowrap; gap: 8px; }
+.rec-cada input { width: 5.5em; flex: none; }
+.rec-cada select { flex: 1; min-width: 0; }
+.rec-grid [data-solo="personalizada"] { grid-column: span 2; }

@@ -7,6 +7,8 @@ export function chipsFiscales(m) {
   const d = m.d, c = [];
   if (m.tipo === 'transferencia') return '<span class="chip">Transferencia</span>';
   if (d.clase === 'impuestos') return '<span class="chip sat">Pago al SAT</span>';
+  if (d.clase === 'ajuste') return '<span class="chip">Ajuste de saldo</span>';
+  if (Number(m.msi) > 1) c.push(`<span class="chip info">${Number(m.msi)} MSI</span>`);
   if (d.fiscal && d.regimen && d.regimen !== 'sueldos') c.push(m.cfdi ? '<span class="chip ok">CFDI</span>' : '<span class="chip warn">Sin CFDI</span>');
   if (d.clase === 'deduccion') c.push(d.deducible ? '<span class="chip ok">Deducible</span>' : '<span class="chip warn">No deducible</span>');
   if (d.clase === 'actividad') c.push(d.ivaAcreditable ? '<span class="chip ok">IVA acreditable</span>' : '<span class="chip warn">IVA no acreditable</span>');
@@ -85,5 +87,6 @@ export function detalleTexto(m) {
   if (m.d.regimen) filas.push(['Régimen', REGIMENES[m.d.regimen].corto]);
   if (m.uuid) filas.push(['Folio fiscal (UUID)', m.uuid]);
   if (m.contraparte) filas.push(['Cliente o proveedor', m.contraparte]);
+  if (Number(m.msi) > 1) filas.push(['Meses sin intereses', `${Number(m.msi)} mensualidades de ${money(Math.round(m.monto / Number(m.msi) * 100) / 100)}`]);
   return filas;
 }
