@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Atajos al mantener presionado el ícono de Cuenfis -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="gasto" android:enabled="true" android:icon="@drawable/atajo_gasto"
+        android:shortcutShortLabel="@string/atajo_gasto" android:shortcutLongLabel="@string/atajo_gasto_largo">
+        <intent android:action="mx.cuenfis.app.ACCION.gasto" android:targetPackage="mx.cuenfis.app" android:targetClass="mx.cuenfis.app.MainActivity">
+            <extra android:name="cuenfis_accion" android:value="gasto" />
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="ingreso" android:enabled="true" android:icon="@drawable/atajo_ingreso"
+        android:shortcutShortLabel="@string/atajo_ingreso" android:shortcutLongLabel="@string/atajo_ingreso_largo">
+        <intent android:action="mx.cuenfis.app.ACCION.ingreso" android:targetPackage="mx.cuenfis.app" android:targetClass="mx.cuenfis.app.MainActivity">
+            <extra android:name="cuenfis_accion" android:value="ingreso" />
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="ticket" android:enabled="true" android:icon="@drawable/atajo_ticket"
+        android:shortcutShortLabel="@string/atajo_ticket" android:shortcutLongLabel="@string/atajo_ticket_largo">
+        <intent android:action="mx.cuenfis.app.ACCION.ticket" android:targetPackage="mx.cuenfis.app" android:targetClass="mx.cuenfis.app.MainActivity">
+            <extra android:name="cuenfis_accion" android:value="ticket" />
+        </intent>
+    </shortcut>
+</shortcuts>

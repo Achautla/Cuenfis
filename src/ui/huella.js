@@ -56,6 +56,12 @@ export function desactivar() { fijar(false); }
 
 let fuera = 0;
 let bloqueada = false;
+let alAbrir = [];
+
+/** ¿Está el candado a la vista? */
+export const bloqueadaAhora = () => bloqueada;
+/** Ejecuta algo en cuanto se desbloquee (por ejemplo, abrir el registro rápido desde el widget). */
+export function alDesbloquear(fn) { if (!bloqueada) fn(); else alAbrir.push(fn); }
 
 /** Muestra el candado si hace falta. */
 export function bloquear() {
@@ -88,7 +94,7 @@ export function bloquear() {
   const resto = [...document.body.children].filter((el) => el !== capa);
   resto.forEach((el) => el.setAttribute('inert', ''));
   ojitos(capa);
-  const abrir = () => { capa.remove(); bloqueada = false; document.documentElement.classList.remove('con-candado'); resto.forEach((el) => el.removeAttribute('inert')); };
+  const abrir = () => { capa.remove(); bloqueada = false; document.documentElement.classList.remove('con-candado'); resto.forEach((el) => el.removeAttribute('inert')); const fs = alAbrir; alAbrir = []; fs.forEach((fn) => { try { fn(); } catch (e) { console.error(e); } }); };
   const pedir = async () => { if (await verificar('Usa tu huella para entrar')) { abrir(); sonar('sesion'); } };
   capa.querySelector('#cdHuella').onclick = pedir;
   capa.querySelector('#cdPass').onclick = () => { capa.querySelector('#cdForm').hidden = false; capa.querySelector('#cdPass').hidden = true; capa.querySelector('#cdForm input[name="p"]').focus(); };

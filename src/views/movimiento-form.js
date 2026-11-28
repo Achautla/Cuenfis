@@ -36,7 +36,7 @@ function quincenaDe(fecha) {
 }
 const formaDeCuenta = (c, tipo) => (c?.tipo === 'efectivo' ? 'efectivo' : tipo === 'salida' && (c?.tipo === 'credito' || c?.tipo === 'debito') ? 'tarjeta' : 'transferencia');
 
-export function abrirFormulario({ tipo = 'entrada', mov = null, preset = null } = {}) {
+export function abrirFormulario({ tipo = 'entrada', mov = null, preset = null, ticket = false } = {}) {
   const estado = getEstado();
   const perfil = estado.perfil;
   const draft = mov ? structuredClone(mov) : {
@@ -347,7 +347,14 @@ export function abrirFormulario({ tipo = 'entrada', mov = null, preset = null } 
   });
 
   if (!d.open) d.showModal();
-  setTimeout(() => f.monto.focus(), 50);
+  // Desde el atajo "Ticket": Android solo abre la cámara con un toque tuyo, así que se señala el botón
+  const btnTicket = ticket ? $('#ticketArch', d)?.closest('label') : null;
+  if (btnTicket) {
+    btnTicket.classList.add('resalta');
+    btnTicket.tabIndex = 0;
+    $('#xmlInfo', d).textContent = 'Toca «Leer ticket o PDF» para tomarle foto a tu ticket.';
+    setTimeout(() => btnTicket.focus(), 50);
+  } else setTimeout(() => f.monto.focus(), 50);
 }
 
 /** Detalle de un movimiento con su desglose y su historial. */
