@@ -70,6 +70,19 @@ export function imagenDe(item) {
   return null;
 }
 
+/** Imagen para compartir de la página de la nota (og:image o twitter:image), si el RSS no traía una. */
+export function imagenDePagina(html) {
+  const cab = String(html ?? '').slice(0, 300000);
+  for (const m of cab.matchAll(/<meta\b[^>]*>/gi)) {
+    const t = m[0];
+    const nombre = (t.match(/\b(?:property|name)\s*=\s*["']([^"']+)["']/i)?.[1] ?? '').toLowerCase();
+    if (!['og:image', 'og:image:url', 'og:image:secure_url', 'twitter:image', 'twitter:image:src'].includes(nombre)) continue;
+    const v = imagenValida(t.match(/\bcontent\s*=\s*"([^"]+)"/i)?.[1] ?? t.match(/\bcontent\s*=\s*'([^']+)'/i)?.[1]);
+    if (v) return v;
+  }
+  return null;
+}
+
 /** Fecha AAAA-MM-DD en hora del centro de México. */
 export function fechaMx(d) {
   if (/^\d{4}-\d{2}-\d{2}$/.test(String(d ?? '').trim())) return String(d).trim(); // solo fecha: se queda igual
