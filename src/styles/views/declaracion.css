@@ -52,3 +52,5 @@
 .ci-top { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 14px; }
 .ci-fila small { font-size: 12px; color: var(--ink-3); }
 .cierre p { margin: 0; }
+.notice.bv-enlace { text-decoration: none; }
+.notice.bv-enlace span { display: grid; gap: 2px; }

@@ -7,6 +7,7 @@ import { chipFuente, avisoProvisional, leyenda } from '../ui/fuente.js';
 import { regimenesEnRango } from '../core/regimen.js';
 import { moduloActivo } from '../core/modulos.js';
 import { cierreAnio } from '../core/cierre.js';
+import { resumenAnio } from '../core/boveda.js';
 import { icon } from '../ui/icons.js';
 import { $, esc, money, pct, nombreMes, fechaLarga, fechaCorta, toast, descargar } from '../ui/dom.js';
 import { confirmar } from '../ui/confirmar.js';
@@ -234,6 +235,10 @@ function anual(y) {
       : 'Tus ingresos RESICO se informan, pero no se suman a la base de tus sueldos: sus pagos mensuales son definitivos.'}</span></div>`;
   }
   h += otrosIngresos(an, y);
+  if (h) {
+    const b = resumenAnio(getEstado(), foto, y);
+    h += `<a class="notice bv-enlace" href="#/boveda?a=${y}">${icon('lock')}<span><b>Tus documentos de ${y}</b>${b.total ? `${b.listos} de ${b.total} de los que pide tu anual están en tu bóveda fiscal.` : 'Guarda tus constancias y acuses en tu bóveda fiscal.'} Ver la bóveda</span></a>`;
+  }
   if (an.regimenesSinCalculo.length) h += `<div class="notice warn">${icon('clock')}<span>El cálculo de ${esc(an.regimenesSinCalculo.map((r) => REGIMENES[r].corto).join(', '))} llega en una fase posterior. Sus movimientos ya se guardan.</span></div>`;
   return h || `<div class="empty">${icon('file')}<p>No tuviste régimenes con declaración en ${y}.</p></div>`;
 }

@@ -85,10 +85,12 @@ export function recordatorios(estado, foto, hoy = foto.hoy, opciones = {}) {
     }
     // Las instituciones entregan su constancia de intereses (CFDI de retenciones) a más tardar en febrero
     if (m >= 2 && m <= 4) {
-      const inst = institucionesConIntereses(estado, foto, y - 1);
-      if (inst.length) out.push({ id: `constancias-${y - 1}`, nivel: 'info', fecha: `${y}-04-30`, ruta: 'deudas',
+      // Las que ya guardaste en la bóveda fiscal dejan de pedirse
+      const guardadas = new Set((estado.boveda ?? []).filter((d) => d.tipo === 'intereses' && d.anio === y - 1).map((d) => d.cuenta));
+      const inst = institucionesConIntereses(estado, foto, y - 1).filter((c) => !guardadas.has(c.id));
+      if (inst.length) out.push({ id: `constancias-${y - 1}`, nivel: 'info', fecha: `${y}-04-30`, ruta: `boveda?a=${y - 1}`,
         titulo: `Descarga tus constancias de intereses de ${y - 1}`,
-        texto: `De: ${inst.slice(0, 4).map((c) => c.nombre).join(', ')}${inst.length > 4 ? ' y otras' : ''}. Las necesitas para tu declaración anual.` });
+        texto: `De: ${inst.slice(0, 4).map((c) => c.nombre).join(', ')}${inst.length > 4 ? ' y otras' : ''}. Las necesitas para tu declaración anual; guárdalas en tu bóveda fiscal.` });
     }
   }
 
