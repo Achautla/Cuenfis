@@ -50,6 +50,11 @@ tests/             Escenarios de auditoría con resultados calculados a mano
 - Gasto de la actividad pagado en efectivo por más de $2,000: su IVA no se acredita.
 - Tarjeta: pago para no generar intereses = saldo al último corte − pagos desde el corte. Pago mínimo estimado = mayor entre 1.5% del saldo y 1.25% del límite (Banxico). El interés lleva IVA.
 - Recurrentes: nunca se registran solos; cada ocurrencia se confirma (con el monto real) u omite.
+- Recurrentes: semanal, quincenal, mensual, cada 2, 3 o 6 meses, anual o personalizado (cada N días, semanas o meses).
+- Funciones opcionales (Ajustes): empiezan apagadas; apagarlas no borra datos. Se guardan en `estado.modulos`.
+- Meses sin intereses (opcional): la compra completa es deuda, pero el pago para no generar intereses suma solo las mensualidades ya cobradas en cortes.
+- Cuadrar saldo (opcional): registra un "Ajuste de saldo" por la diferencia con el banco; no es gasto, ingreso ni impuesto.
+- Migraciones: `src/data/migraciones.js` sube los datos viejos al esquema actual al abrirlos; `tests/regresion.test.js` falla si cambia cualquier cifra de los datos de ejemplo.
 - Facturas emitidas: no cuentan para impuestos hasta registrar el cobro, que usa la categoría del régimen con actividad vigente en la fecha del cobro. "Clientes y cobros" solo aparece a quien tiene (o tuvo en el último año) un régimen con actividad.
 
 ## Datos

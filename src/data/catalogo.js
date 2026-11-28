@@ -46,6 +46,9 @@ export const CATEGORIAS = [
     tip: 'Equipo, internet, software o papelería de tu trabajo independiente. Con CFDI, su IVA baja tu pago mensual. Si pasa de $2,000, págalo con tarjeta o transferencia.' },
   { id: 'impuestos', tipo: 'salida', nombre: 'Pago al SAT', clase: 'impuestos', icono: 'landmark', color: '#0a2540', tip: 'Se genera solo al marcar una declaración como pagada.' },
   { id: 'otro_gasto', tipo: 'salida', nombre: 'Otro gasto', clase: 'personal', icono: 'more', color: '#475569', tip: 'Gasto personal.' },
+  // Lo crea "Cuadrar saldo": corrige el saldo de una cuenta. No es gasto, ingreso ni impuesto, y no se elige al capturar.
+  { id: 'ajuste_saldo', tipo: 'ajuste', nombre: 'Ajuste de saldo', clase: 'ajuste', icono: 'scale', color: '#64748b',
+    tip: 'Corrige el saldo para que coincida con tu banco. No cuenta como gasto ni como ingreso.' },
 ];
 
 /**

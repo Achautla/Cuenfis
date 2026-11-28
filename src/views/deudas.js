@@ -8,6 +8,14 @@ import '../styles/views/deudas.css';
 const editarCuenta = (id, cambios) => aplicar((s) => ({ ...s, cuentas: s.cuentas.map((c) => (c.id === id ? { ...c, ...cambios } : c)) }));
 const num = (v) => (v === '' || v == null ? undefined : Number(v));
 
+function msiHTML(t) {
+  if (!t.msi?.compras.length) return '';
+  return `<details class="more d-msi"><summary>Compras a meses sin intereses · ${money(t.msi.porVencer)} por pagar en mensualidades</summary>
+    <ul class="d-msi-list">${t.msi.compras.map((x) => `<li><span><b>${esc(x.nota || 'Compra')}</b><span class="small muted">${esc(fechaLarga(x.fecha))} · ${money(x.monto)} a ${x.meses} meses</span></span>
+      <span class="num">${money(x.mensualidad)}<small>${x.facturadas} de ${x.meses} cobradas · faltan ${money(x.restante)}</small></span></li>`).join('')}</ul>
+    <p class="small muted">Cada corte cobra una mensualidad. Lo que falta sí es deuda, pero no genera intereses si pagas a tiempo.</p></details>`;
+}
+
 function tarjeta(foto, c) {
   const t = estadoTarjeta(foto, c);
   const nivelUso = t.uso == null ? '' : t.uso > 0.7 ? 'alto' : t.uso > 0.3 ? 'medio' : 'ok';
@@ -26,7 +34,8 @@ function tarjeta(foto, c) {
         <div><span>Pago mínimo</span><b class="num">${money(t.pagoMinimo)}</b><small>Estimado: 1.5% del saldo o 1.25% del límite</small></div>
         <div><span>Si solo pagas el mínimo</span><b class="num ${t.interesSiMinimo ? 'neg' : ''}">${money(t.interesSiMinimo)}</b><small>${t.tasa ? `Interés del siguiente mes con tasa ${pct(t.tasa, 0)} anual + IVA` : 'Captura la tasa anual para estimarlo'}</small></div>
       </div>
-      <p class="small muted">Saldo al corte (${esc(fechaLarga(t.ultimoCorte))}): ${money(t.saldoCorte)}${t.pagosDespues ? ` · pagos desde el corte: ${money(t.pagosDespues)}` : ''} · próximo corte: ${esc(fechaLarga(t.proximoCorte))}</p>`
+      <p class="small muted">Saldo al corte (${esc(fechaLarga(t.ultimoCorte))}): ${money(t.saldoCorte)}${t.msi?.pendienteAlCorte ? ` (sin contar ${money(t.msi.pendienteAlCorte)} de mensualidades que aún no vencen)` : ''}${t.pagosDespues ? ` · pagos desde el corte: ${money(t.pagosDespues)}` : ''} · próximo corte: ${esc(fechaLarga(t.proximoCorte))}</p>
+      ${msiHTML(t)}`
     : `<div class="notice">${icon('info')}<span><b>Captura tu día de corte.</b>Con él calculamos cuánto pagar para no generar intereses y cuándo vence.</span></div>`}
     <details class="more" ${t.configurada ? '' : 'open'}><summary>Datos de la tarjeta</summary>
       <form class="d-form cols-4" data-form="${esc(c.id)}">

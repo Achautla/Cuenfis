@@ -1,17 +1,27 @@
 import { getEstado, getFoto, aplicar } from '../data/store.js';
 import { CATEGORIAS, categoria, PAGADORES } from '../data/catalogo.js';
 import { categoriasDisponibles } from '../core/regimen.js';
-import { pendientesRecurrentes, proximaOcurrencia } from '../core/agenda.js';
+import { pendientesRecurrentes, proximaOcurrencia, vecesAlMes } from '../core/agenda.js';
 import { guardarRecurrente, borrarRecurrente, confirmarRecurrente, omitirRecurrente, nuevoId } from '../data/acciones.js';
 import { icon } from '../ui/icons.js';
 import { $, esc, money, fechaLarga, fechaCorta, toast } from '../ui/dom.js';
 import { confirmar } from '../ui/confirmar.js';
 import '../styles/views/recurrentes.css';
 
-const FREC = { mensual: 'Cada mes', quincenal: 'Cada quincena', semanal: 'Cada semana' };
+const FREC = { mensual: 'Cada mes', quincenal: 'Cada quincena', semanal: 'Cada semana', bimestral: 'Cada 2 meses', trimestral: 'Cada 3 meses', semestral: 'Cada 6 meses', anual: 'Cada año', personalizada: 'Personalizado' };
+const UNIDADES = { dias: ['día', 'días'], semanas: ['semana', 'semanas'], meses: ['mes', 'meses'] };
+const MESES_N = { bimestral: 2, trimestral: 3, semestral: 6 };
 let editando = null;
 
-const descFrec = (r) => r.frecuencia === 'mensual' ? `Cada mes, el día ${r.dia}` : r.frecuencia === 'quincenal' ? 'Días 15 y último de cada mes' : 'Cada semana';
+const descFrec = (r) => {
+  if (r.frecuencia === 'mensual') return `Cada mes, el día ${r.dia}`;
+  if (r.frecuencia === 'quincenal') return 'Días 15 y último de cada mes';
+  if (r.frecuencia === 'semanal') return 'Cada semana';
+  if (r.frecuencia === 'anual') return `Cada año, el ${fechaLarga(r.desde).replace(/ de \d{4}$/, '')}`;
+  if (MESES_N[r.frecuencia]) return `Cada ${MESES_N[r.frecuencia]} meses, el día ${r.dia}`;
+  if (r.frecuencia === 'personalizada') { const n = Math.max(1, Math.floor(Number(r.cada)) || 1), u = UNIDADES[r.unidad] ?? UNIDADES.meses; return n === 1 ? `Cada ${u[0]}` : `Cada ${n} ${u[1]}`; }
+  return 'Cada mes';
+};
 
 function formulario(estado, foto, r) {
   const p = r?.plantilla ?? { tipo: 'salida', cuenta: estado.cuentas.find((c) => c.tipo === 'debito')?.id ?? estado.cuentas[0]?.id, formaPago: 'transferencia', pagador: 'pf' };
@@ -25,7 +35,9 @@ function formulario(estado, foto, r) {
       <label class="field"><span>Monto aproximado</span><input name="monto" type="number" min="0.01" step="0.01" required value="${esc(p.monto ?? '')}" /></label>
       <label class="field"><span>Cuenta</span><select name="cuenta">${estado.cuentas.map((c) => `<option value="${esc(c.id)}" ${c.id === p.cuenta ? 'selected' : ''}>${esc(c.nombre)}</option>`).join('')}</select></label>
       <label class="field"><span>Frecuencia</span><select name="frecuencia">${Object.entries(FREC).map(([k, t]) => `<option value="${k}" ${r?.frecuencia === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
-      <label class="field"><span>Primera fecha</span><input name="desde" type="date" required value="${esc(r?.desde ?? foto.hoy)}" /><span class="hint">En mensual se repite ese mismo día</span></label>
+      <div class="field" data-solo="personalizada"><span>Repetir cada</span><div class="row rec-cada"><input name="cada" type="number" min="1" max="365" value="${esc(r?.cada ?? 2)}" aria-label="Cada cuántos" inputmode="numeric" />
+        <select name="unidad" aria-label="Unidad">${Object.entries(UNIDADES).map(([k, [, pl]]) => `<option value="${k}" ${(r?.unidad ?? 'meses') === k ? 'selected' : ''}>${pl}</option>`).join('')}</select></div></div>
+      <label class="field"><span>Primera fecha</span><input name="desde" type="date" required value="${esc(r?.desde ?? foto.hoy)}" /><span class="hint">Las que van por mes o por año se repiten ese mismo día</span></label>
       <label class="field" data-solo="entrada"><span>¿Quién te paga?</span><select name="pagador">${Object.entries(PAGADORES).map(([k, t]) => `<option value="${k}" ${p.pagador === k ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
     </div>
     <button class="btn primary">${icon('check')}${r ? 'Guardar cambios' : 'Agregar recurrente'}</button>
@@ -38,7 +50,7 @@ export function render(main) {
   const pend = pendientesRecurrentes(estado, foto.hoy);
   const recs = estado.recurrentes ?? [];
   const r = recs.find((x) => x.id === editando);
-  const mensual = (x) => (x.plantilla.tipo === 'transferencia' ? 0 : x.plantilla.tipo === 'salida' ? -1 : 1) * x.plantilla.monto * ({ mensual: 1, quincenal: 2, semanal: 52 / 12 })[x.frecuencia];
+  const mensual = (x) => (x.plantilla.tipo === 'transferencia' ? 0 : x.plantilla.tipo === 'salida' ? -1 : 1) * x.plantilla.monto * vecesAlMes(x);
   const activos = recs.filter((x) => !x.pausado);
   const fijosSal = -activos.filter((x) => x.plantilla.tipo === 'salida').reduce((s, x) => s + mensual(x), 0);
   const fijosEnt = activos.filter((x) => x.plantilla.tipo === 'entrada').reduce((s, x) => s + mensual(x), 0);
@@ -78,9 +90,10 @@ export function render(main) {
     if (f.categoria.selectedOptions[0]?.parentElement.dataset.tipo !== t) f.categoria.value = f.querySelector(`optgroup[data-tipo="${t}"] option`)?.value ?? '';
     const cat = categoria(f.categoria.value);
     f.querySelector('[data-solo="entrada"]').hidden = !(t === 'entrada' && cat.clase === 'ingreso' && cat.reg !== 'sueldos');
+    f.querySelector('[data-solo="personalizada"]').hidden = f.frecuencia.value !== 'personalizada';
   };
   sync();
-  f.tipo.onchange = sync; f.categoria.onchange = sync;
+  f.tipo.onchange = sync; f.categoria.onchange = sync; f.frecuencia.onchange = sync;
   f.onsubmit = (ev) => {
     ev.preventDefault();
     const d = new FormData(f);
@@ -95,7 +108,12 @@ export function render(main) {
     if (esTransf && plantilla.cuenta === plantilla.cuentaDestino) { toast('La cuenta de origen y la de destino deben ser distintas', icon('alert')); return; }
     if (!(plantilla.monto > 0)) { toast('Escribe un monto mayor a cero', icon('alert')); return; }
     const desde = d.get('desde');
-    aplicar((s) => guardarRecurrente(s, { ...(r ?? { id: nuevoId() }), nombre: d.get('nombre').trim(), frecuencia: d.get('frecuencia'), dia: +desde.slice(8, 10), desde, plantilla }));
+    const frecuencia = d.get('frecuencia');
+    // Solo el personalizado guarda "cada" y "unidad"; al cambiar a otra frecuencia se quitan
+    const cada = frecuencia === 'personalizada' ? Math.floor(Number(d.get('cada'))) : undefined;
+    if (frecuencia === 'personalizada' && !(cada >= 1 && cada <= 365)) { toast('Escribe cada cuántos días, semanas o meses (de 1 a 365)', icon('alert')); return; }
+    const extra = frecuencia === 'personalizada' ? { cada, unidad: d.get('unidad') } : { cada: undefined, unidad: undefined };
+    aplicar((s) => guardarRecurrente(s, { ...(r ?? { id: nuevoId() }), nombre: d.get('nombre').trim(), frecuencia, ...extra, dia: +desde.slice(8, 10), desde, plantilla }));
     editando = null;
     toast(r ? 'Recurrente actualizado' : 'Recurrente agregado', icon('check-circle'));
   };

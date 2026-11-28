@@ -28,6 +28,7 @@ export function desglosar(mov, perfil) {
     ivaAcreditable: 0, deducible: false, motivos: [], neutral: false, regimen: null };
 
   if (mov.tipo === 'transferencia') return { ...base, clase: 'transferencia', neutral: true };
+  if (cat.clase === 'ajuste') return { ...base, neutral: true }; // cuadrar saldo: mueve la cuenta, nada más
 
   if (mov.tipo === 'entrada') {
     if (cat.clase !== 'ingreso') return base;

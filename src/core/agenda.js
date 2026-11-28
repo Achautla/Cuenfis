@@ -7,16 +7,58 @@ import { params } from './fiscal.js';
 
 /* ---------- Recurrentes ---------- */
 
+/** Cada cuántos meses se repiten las frecuencias por mes. */
+export const MESES_FRECUENCIA = { mensual: 1, bimestral: 2, trimestral: 3, semestral: 6, anual: 12 };
+
+/**
+ * Paso de un recurrente: { dias } para los que van por días o semanas, { meses } para los que van por mes,
+ * { quincenal: true } para los días 15 y último. "personalizada" usa rec.cada (número) y rec.unidad.
+ */
+export function pasoRecurrente(rec) {
+  if (rec.frecuencia === 'semanal') return { dias: 7 };
+  if (rec.frecuencia === 'quincenal') return { quincenal: true };
+  if (rec.frecuencia === 'personalizada') {
+    const n = Math.max(1, Math.min(365, Math.floor(Number(rec.cada)) || 1));
+    if (rec.unidad === 'dias') return { dias: n };
+    if (rec.unidad === 'semanas') return { dias: 7 * n };
+    return { meses: Math.min(n, 60) };
+  }
+  return { meses: MESES_FRECUENCIA[rec.frecuencia] ?? 1 };
+}
+
+/** Veces al mes, en promedio, para los totales "fijos al mes". */
+export function vecesAlMes(rec) {
+  if (rec.frecuencia === 'semanal') return 52 / 12;
+  const p = pasoRecurrente(rec);
+  return p.quincenal ? 2 : p.dias ? 365 / 12 / p.dias : 1 / p.meses;
+}
+
 /** Fechas en que toca un recurrente entre `desde` y `hasta` (inclusive). */
 export function ocurrencias(rec, desde, hasta) {
   const out = [];
   const ini = rec.desde > desde ? rec.desde : desde;
   const fin = rec.hasta && rec.hasta < hasta ? rec.hasta : hasta;
   if (ini > fin) return out;
-  if (rec.frecuencia === 'semanal') {
+  const paso = pasoRecurrente(rec);
+  if (paso.dias) {
     let f = rec.desde;
-    while (f < ini) f = masDias(f, 7);
-    for (; f <= fin; f = masDias(f, 7)) out.push(f);
+    // Saltar directo cerca de `ini` sin recorrer día por día años atrás
+    const saltos = Math.max(0, Math.floor((Date.parse(ini) - Date.parse(f)) / 864e5 / paso.dias) - 1);
+    if (saltos) f = masDias(f, saltos * paso.dias);
+    while (f < ini) f = masDias(f, paso.dias);
+    for (; f <= fin; f = masDias(f, paso.dias)) out.push(f);
+    return out;
+  }
+  if (paso.meses && paso.meses > 1) {
+    // Cada N meses a partir del mes de la primera fecha, el mismo día (o el último si el mes es más corto)
+    let [y, m] = rec.desde.split('-').map(Number);
+    const dia = Number(rec.dia) || Number(rec.desde.slice(8, 10)) || 1;
+    for (let guard = 0; guard < 2000; guard++) {
+      const f = fechaDia(y, m, dia);
+      if (f > fin) break;
+      if (f >= ini) out.push(f);
+      m += paso.meses; while (m > 12) { m -= 12; y += 1; }
+    }
     return out;
   }
   let [y, m] = ini.split('-').map(Number);
@@ -42,7 +84,8 @@ export function pendientesRecurrentes(estado, hoy) {
 
 /** Próxima fecha de cada recurrente (para la agenda). */
 export function proximaOcurrencia(rec, hoy) {
-  return ocurrencias(rec, masDias(hoy, 1), masDias(hoy, 70))[0] ?? null;
+  // Ventana de un año y un mes: alcanza para los semestrales y anuales
+  return ocurrencias(rec, masDias(hoy, 1), masDias(hoy, 400))[0] ?? null;
 }
 
 /* ---------- Metas ---------- */
