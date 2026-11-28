@@ -12,6 +12,11 @@ export const MODULOS = {
     texto: 'En Balance, escribe el saldo que te muestra tu banco y la app registra la diferencia como un ajuste, que no cuenta como gasto ni como ingreso.',
     ruta: 'balance',
   },
+  rendimientos: {
+    nombre: 'Rendimientos e inversiones',
+    texto: 'En Tarjetas y deudas aparece la pestaña Rendimientos: cuánto te rinden tus cuentas, la retención de ISR estimada y el aviso de tus constancias de intereses para la anual.',
+    ruta: 'deudas',
+  },
 };
 
 /** ¿Está activa la función `id`? Acepta el estado o la foto (que lleva una copia de los módulos). */

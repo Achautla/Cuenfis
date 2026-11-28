@@ -54,6 +54,8 @@ tests/             Escenarios de auditoría con resultados calculados a mano
 - Funciones opcionales (Ajustes): empiezan apagadas; apagarlas no borra datos. Se guardan en `estado.modulos`.
 - Meses sin intereses (opcional): la compra completa es deuda, pero el pago para no generar intereses suma solo las mensualidades ya cobradas en cortes.
 - Cuadrar saldo (opcional): registra un "Ajuste de saldo" por la diferencia con el banco; no es gasto, ingreso ni impuesto.
+- Rendimientos (opcional): pestaña en Tarjetas y deudas para cuentas de débito, ahorro o inversión con tasa. Interés estimado = saldo que rinde (con tope) × tasa × días / 365; retención de ISR estimada con `intereses.retencionAnual` de la LIF del año (0.50% 2025, 0.90% 2026) sobre el capital. Los intereses se registran como Otro ingreso, origen "Intereses o rendimientos", con el ISR retenido opcional. En la anual solo informan (`anual.intereses`); la constancia de la institución es el dato final.
+- Indicadores (CETES 28 días e inflación anual): la función `indicadores-banxico` los lee una vez al día de la API SIE de Banxico (secreto `BANXICO_TOKEN`) y los guarda en la tabla `indicadores`. Sin datos, nada depende de ellos.
 - Migraciones: `src/data/migraciones.js` sube los datos viejos al esquema actual al abrirlos; `tests/regresion.test.js` falla si cambia cualquier cifra de los datos de ejemplo.
 - Facturas emitidas: no cuentan para impuestos hasta registrar el cobro, que usa la categoría del régimen con actividad vigente en la fecha del cobro. "Clientes y cobros" solo aparece a quien tiene (o tuvo en el último año) un régimen con actividad.
 

@@ -8,6 +8,7 @@ const LEY = {
   RLIVA: { nombre: 'Reglamento de la Ley del IVA', url: 'https://www.diputados.gob.mx/LeyesBiblio/regley/Reg_LIVA.pdf' },
   INEGI: { nombre: 'INEGI, Unidad de Medida y Actualización', url: 'https://www.inegi.org.mx/temas/uma/' },
   DOF: { nombre: 'Diario Oficial de la Federación', url: 'https://www.dof.gob.mx/' },
+  LIF: { nombre: 'Ley de Ingresos de la Federación', url: 'https://www.diputados.gob.mx/LeyesBiblio/ref/lif.htm' },
 };
 
 /**
@@ -33,6 +34,8 @@ export const FUENTES = {
   deducciones: { titulo: 'Tope general de deducciones personales', ley: 'LISR', art: 'art. 151, último párrafo', regs: ['sueldos', 'honorarios', 'arrendamiento', 'plataformas'], formato: 'topeDeducciones' },
   'deducciones.afore': { titulo: 'Tope de aportaciones voluntarias al retiro', ley: 'LISR', art: 'art. 151 fr. V', regs: ['sueldos', 'honorarios', 'arrendamiento', 'plataformas'], formato: 'topeAfore' },
   'deducciones.donativos': { titulo: 'Tope de donativos', ley: 'LISR', art: 'art. 151 fr. III', regs: ['sueldos', 'honorarios', 'arrendamiento', 'plataformas'], formato: 'topeDonativos' },
+  'intereses.retencionAnual': { titulo: 'Retención de ISR por intereses (anual, sobre el capital)', ley: 'LIF', art: 'arts. 54 y 135 de la LISR; la tasa la fija cada año la Ley de Ingresos', pub: 'lif', regs: ['sueldos', 'resico', 'honorarios', 'arrendamiento', 'plataformas'], formato: 'porcentaje',
+    nota: 'Es un pago provisional: el ISR que te retienen se acredita en tu declaración anual.' },
   'deducciones.colegiaturas': { titulo: 'Topes anuales de colegiaturas por nivel', ley: 'DOF', art: 'Decreto que compila diversos beneficios fiscales (DOF 26-dic-2013), art. 1.8', regs: ['sueldos', 'honorarios', 'arrendamiento', 'plataformas'], formato: 'colegiaturas' },
 };
 

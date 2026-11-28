@@ -314,6 +314,9 @@ export function anual(foto, y) {
       limite: p.resico.limiteAnual },
     soloResico: tieneResico && !tieneSueldos && otros.every((r) => r === 'resico'),
     otrosIngresos,
+    // Intereses registrados en el año (solo informativo por ahora: no cambia el ISR anual)
+    intereses: (() => { const xs = libres.filter((m) => m.origen === 'intereses'); const dep = suma(xs, (m) => m.monto), ret = suma(xs, (m) => Number(m.isrRetenido) || 0);
+      return { movimientos: xs.length, depositado: dep, retenido: ret, nominal: r2(dep + ret) }; })(),
     regimenesSinCalculo: regs.filter((r) => !REGIMENES[r]?.calculo),
   };
 }

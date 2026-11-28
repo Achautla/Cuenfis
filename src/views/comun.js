@@ -87,6 +87,7 @@ export function detalleTexto(m) {
   if (m.d.regimen) filas.push(['Régimen', REGIMENES[m.d.regimen].corto]);
   if (m.uuid) filas.push(['Folio fiscal (UUID)', m.uuid]);
   if (m.contraparte) filas.push(['Cliente o proveedor', m.contraparte]);
+  if (m.origen === 'intereses' && Number(m.isrRetenido) > 0) filas.push(['ISR que te retuvieron', money(Number(m.isrRetenido))], ['Interés antes de la retención', money(m.monto + Number(m.isrRetenido))]);
   if (Number(m.msi) > 1) filas.push(['Meses sin intereses', `${Number(m.msi)} mensualidades de ${money(Math.round(m.monto / Number(m.msi) * 100) / 100)}`]);
   return filas;
 }

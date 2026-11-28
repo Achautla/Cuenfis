@@ -6,6 +6,7 @@ import { pendientesRecurrentes, resumenClientes } from './agenda.js';
 import { estadoPresupuestos } from './presupuestos.js';
 import { ym } from './motor.js';
 import { r2, params, fechaLimiteMensual } from './fiscal.js';
+import { cuentaRinde, estadoRendimiento, institucionesConIntereses } from './rendimientos.js';
 
 const dias = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
 const pad = (n) => String(n).padStart(2, '0');
@@ -68,6 +69,24 @@ export function recordatorios(estado, foto, hoy = foto.hoy) {
     if (an.obligado || an.aFavor) out.push({ id: `anual-${anioAnual}`, nivel: m === 4 ? 'pronto' : 'info', fecha: `${y}-04-30`, ruta: 'declaracion',
       titulo: `Declaración anual ${anioAnual}: hasta el 30 de abril`,
       texto: an.aFavor ? `Saldo a favor estimado ${fmt(an.aFavor)}: preséntala para recuperarlo.` : `A cargo estimado ${fmt(an.aCargo)}.` });
+  }
+
+  // Rendimientos (función opcional): plazos que vencen y constancias de intereses para la anual
+  if (estado.modulos?.rendimientos) {
+    for (const c of foto.cuentas.filter(cuentaRinde)) {
+      const r = estadoRendimiento(foto, c, hoy);
+      if (!r.plazo || r.plazo.diasParaVencer < 0 || r.plazo.diasParaVencer > 7) continue;
+      out.push({ id: `plazo-${c.id}-${r.plazo.vence}`, nivel: 'pronto', fecha: r.plazo.vence, ruta: 'deudas',
+        titulo: r.plazo.diasParaVencer === 0 ? `${c.nombre} vence hoy` : `${c.nombre} vence en ${r.plazo.diasParaVencer} días`,
+        texto: r.plazo.reinvierte ? 'Se reinvierte solo. Revisa la tasa nueva.' : 'Decide si lo reinviertes o lo mueves a otra cuenta.' });
+    }
+    // Las instituciones entregan su constancia de intereses (CFDI de retenciones) a más tardar en febrero
+    if (m >= 2 && m <= 4) {
+      const inst = institucionesConIntereses(estado, foto, y - 1);
+      if (inst.length) out.push({ id: `constancias-${y - 1}`, nivel: 'info', fecha: `${y}-04-30`, ruta: 'deudas',
+        titulo: `Descarga tus constancias de intereses de ${y - 1}`,
+        texto: `De: ${inst.slice(0, 4).map((c) => c.nombre).join(', ')}${inst.length > 4 ? ' y otras' : ''}. Las necesitas para tu declaración anual.` });
+    }
   }
 
   // RESICO cerca del límite anual de ingresos
