@@ -23,6 +23,7 @@ export function render(main) {
     ${lista.length ? `<div class="not-lista">${lista.map((n) => `<article class="card not ${n.leida ? '' : 'nueva'}" data-id="${esc(n.id)}">
         <div class="not-meta">${n.leida ? '' : '<span class="not-punto" aria-label="Nueva"></span>'}<span>${esc(n.fuente ?? 'Cuenfis')}</span>${n.oficial ? '<span class="not-oficial">Fuente oficial</span>' : ''}<span>·</span><time datetime="${esc(n.fecha)}">${esc(fechaLarga(n.fecha))}</time>
           ${n.automatica ? `<button type="button" class="not-x" data-ocultar="${esc(n.id)}" aria-label="Ocultar esta noticia" title="Ocultar">${icon('x')}</button>` : ''}</div>
+        ${/^https:\/\//.test(n.imagen ?? '') ? `<img class="not-img" src="${esc(n.imagen)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" />` : ''}
         <h2>${esc(n.titulo)}</h2>
         <p>${esc(n.resumen)}</p>
         ${n.automatica ? `<p class="not-auto">${icon('sparkle')}Resumen automático con IA. Puede tener errores: lee la fuente.</p>` : ''}
@@ -44,6 +45,8 @@ export function render(main) {
   </section>`;
 
   main.querySelectorAll('[data-f]').forEach((b) => (b.onclick = () => { filtro = b.dataset.f; render(main); }));
+  // Si el medio ya no tiene la imagen, se quita sin dejar un hueco
+  main.querySelectorAll('.not-img').forEach((img) => img.addEventListener('error', () => img.remove(), { once: true }));
   $('#notLeidas', main)?.addEventListener('click', () => { noticias.marcarLeidas(todas.map((n) => n.id)); render(main); window.dispatchEvent(new Event('cuenfis:noticias')); });
   $('#notTemas', main)?.addEventListener('click', () => { location.hash = '#/asistente'; setTimeout(() => document.getElementById('iaPrefs')?.click(), 200); });
   main.querySelectorAll('.not a').forEach((a) => a.addEventListener('click', () => { noticias.marcarLeidas([a.closest('.not').dataset.id]); window.dispatchEvent(new Event('cuenfis:noticias')); }));
