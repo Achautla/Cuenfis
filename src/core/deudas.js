@@ -1,5 +1,6 @@
 // Tarjetas de crédito y préstamos: corte, pago para no generar intereses, pago mínimo e interés estimado.
 import { r2 } from './fiscal.js';
+import { moduloActivo } from './modulos.js';
 
 const IVA_INTERESES = 0.16;           // los intereses de tarjeta causan IVA
 const MINIMO_SALDO = 0.015;           // regla de Banxico: 1.5% del saldo...
@@ -82,7 +83,7 @@ export function estadoTarjeta(foto, cuenta, hoy = foto.hoy) {
 
   const saldoTotalCorte = Math.max(0, saldoAl(foto, cuenta, ultimoCorte));
   // Con "Compras a meses" activa, las mensualidades que aún no vencen no entran al pago del corte
-  const msi = foto.modulos?.msi ? comprasMsi(foto, cuenta, ultimoCorte) : null;
+  const msi = moduloActivo(foto, 'msi') ? comprasMsi(foto, cuenta, ultimoCorte) : null;
   const saldoCorte = msi ? r2(Math.max(0, saldoTotalCorte - msi.pendienteAlCorte)) : saldoTotalCorte;
   const pagosDespues = r2(foto.movs.filter((x) => x.fecha > ultimoCorte && x.fecha <= hoy &&
     ((x.tipo === 'transferencia' && x.cuentaDestino === cuenta.id) || (x.tipo === 'entrada' && x.cuenta === cuenta.id && x.categoria !== 'ajuste_saldo')))

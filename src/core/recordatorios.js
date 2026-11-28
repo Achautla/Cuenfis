@@ -8,6 +8,7 @@ import { ym } from './motor.js';
 import { r2, params, fechaLimiteMensual } from './fiscal.js';
 import { cuentaRinde, estadoRendimiento, institucionesConIntereses } from './rendimientos.js';
 import { cierreAnio } from './cierre.js';
+import { moduloActivo } from './modulos.js';
 
 const dias = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
 const pad = (n) => String(n).padStart(2, '0');
@@ -74,7 +75,7 @@ export function recordatorios(estado, foto, hoy = foto.hoy, opciones = {}) {
   }
 
   // Rendimientos (función opcional): plazos que vencen y constancias de intereses para la anual
-  if (estado.modulos?.rendimientos) {
+  if (moduloActivo(estado, 'rendimientos')) {
     for (const c of foto.cuentas.filter(cuentaRinde)) {
       const r = estadoRendimiento(foto, c, hoy);
       if (!r.plazo || r.plazo.diasParaVencer < 0 || r.plazo.diasParaVencer > 7) continue;
@@ -92,7 +93,7 @@ export function recordatorios(estado, foto, hoy = foto.hoy, opciones = {}) {
   }
 
   // Cierre de año (función opcional): en noviembre y diciembre, lo que aún se puede hacer para la anual
-  if (estado.modulos?.cierre && m >= 11) {
+  if (moduloActivo(estado, 'cierre') && m >= 11) {
     const ci = cierreAnio(foto, y, hoy);
     const falta = r2((ci.deducciones?.falta ?? 0) + (ci.retiro?.falta ?? 0));
     const sinCfdi = ci.pendientes.deducciones.n + ci.pendientes.actividad.n + ci.pendientes.cobros.n;

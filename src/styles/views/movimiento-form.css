@@ -18,3 +18,7 @@ details.more summary { cursor: pointer; font-weight: 500; font-size: 14px; }
 details.more[open] summary { margin-bottom: 12px; }
 .detail-amount { font: 700 32px var(--font-num); }
 .hist { margin: 0; padding-left: 18px; font-size: 13px; display: grid; gap: 4px; }
+.mf-xml { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 12px; }
+.mf-xml .hint { flex: 1 1 200px; }
+.mf-sug { display: flex; align-items: center; gap: 6px; margin: -4px 0 8px; }
+.mf-sug svg.i { width: 14px; height: 14px; flex: none; color: var(--accent); }

@@ -30,7 +30,7 @@ import * as simulador from './views/simulador.js';
 import * as deudas from './views/deudas.js';
 import * as recurrentes from './views/recurrentes.js';
 import * as calendario from './views/calendario.js';
-import { moduloActivo } from './core/modulos.js';
+import * as importar from './views/importar.js';
 import * as metas from './views/metas.js';
 import * as clientes from './views/clientes.js';
 import * as cuenta from './views/cuenta.js';
@@ -67,7 +67,8 @@ const RUTAS = {
   balance: { v: balance, t: 'Balance', i: 'scale', p: 1, g: 'dinero' },
   deudas: { v: deudas, t: 'Tarjetas y deudas', i: 'credit-card', g: 'dinero' },
   recurrentes: { v: recurrentes, t: 'Recurrentes', i: 'clock', g: 'dinero' },
-  calendario: { v: calendario, t: 'Calendario', i: 'calendar', g: 'dinero', ver: (e) => moduloActivo(e, 'calendario') },
+  calendario: { v: calendario, t: 'Calendario', i: 'calendar', g: 'dinero' },
+  importar: { v: importar, t: 'Importar estado de cuenta', i: 'upload', g: 'dinero', oculta: true },
   presupuestos: { v: presupuestos, t: 'Presupuestos', i: 'target', g: 'plan' },
   metas: { v: metas, t: 'Metas', i: 'piggy', g: 'plan' },
   indicadores: { v: indicadores, t: 'Indicadores', i: 'chart', g: 'plan' },

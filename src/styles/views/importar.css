@@ -1,0 +1,15 @@
+.imp-top { display: flex; flex-wrap: wrap; gap: 0 12px; align-items: end; }
+.imp-top .field { flex: 1 1 200px; }
+.imp-top .btn { margin-bottom: 14px; }
+.imp-cols { display: grid; gap: 0 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 10px; }
+@media (min-width: 900px) { .imp-cols { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+.imp-lista { list-style: none; margin: 0; padding: 0; }
+.imp-lista li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: start; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.imp-lista li:last-child { border-bottom: 0; }
+.imp-lista li.fuera { opacity: .55; }
+.imp-ok input { width: 22px; height: 22px; margin: 2px 0 0; accent-color: var(--accent); }
+.imp-main { display: grid; gap: 4px; min-width: 0; }
+.imp-main b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.imp-main select { max-width: 100%; min-height: 36px; padding: 4px 8px; font-size: 14px; }
+.imp-lista .num { font-weight: 600; white-space: nowrap; }
+.imp-pie { display: flex; gap: 10px; align-items: center; margin-top: 14px; flex-wrap: wrap; }

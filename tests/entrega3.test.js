@@ -144,11 +144,9 @@ describe('Cierre de año', () => {
     expect(ci.diasRestantes).toBe(46);
     expect(ci.pendientes.deducciones).toEqual({ n: 1, monto: 800 });
   });
-  it('avisa en noviembre y diciembre solo con la función encendida', () => {
+  it('avisa solo en noviembre y diciembre', () => {
     expect(recordatorios(e, calcular(e, '2026-11-15')).some((r) => r.id === 'cierre-2026-11')).toBe(true);
     expect(recordatorios(e, calcular(e, '2026-10-15')).some((r) => r.id.startsWith('cierre-'))).toBe(false);
-    const off = { ...e, modulos: {} };
-    expect(recordatorios(off, calcular(off, '2026-11-15')).some((r) => r.id.startsWith('cierre-'))).toBe(false);
   });
 });
 

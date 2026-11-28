@@ -174,6 +174,7 @@ export function problemaRespaldo(d) {
   }
   if (d.presupuestos != null && (typeof d.presupuestos !== 'object' || Array.isArray(d.presupuestos))) return 'la sección "presupuestos" está dañada';
   if (d.modulos != null && (typeof d.modulos !== 'object' || Array.isArray(d.modulos))) return 'la sección "modulos" está dañada';
+  if (d.reglasCategoria != null && (!Array.isArray(d.reglasCategoria) || d.reglasCategoria.some((r) => !r || typeof r.texto !== 'string' || typeof r.categoria !== 'string'))) return 'las reglas de categoría están dañadas';
   const fecha = /^\d{4}-\d{2}-\d{2}$/;
   for (const [i, m] of d.movimientos.entries()) {
     if (!m || typeof m !== 'object') return `el movimiento ${i + 1} está dañado`;
