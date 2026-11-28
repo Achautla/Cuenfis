@@ -24,3 +24,10 @@ details.more[open] summary { margin-bottom: 12px; }
 .mf-sug svg.i { width: 14px; height: 14px; flex: none; color: var(--accent); }
 /* Desde el atajo "Ticket" del teléfono: se señala el botón para tomar la foto */
 .mf-xml .btn.resalta { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); color: var(--accent); }
+/* Validar CFDI ante el SAT */
+.mf-sat { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: -4px 0 14px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); }
+.mf-sat > p { flex: 1 1 100%; margin: 0; }
+.mf-sat .field { flex: 1 1 180px; margin: 0; }
+.mf-sat.sat-vigente { border-color: var(--in); }
+.mf-sat.sat-cancelado { border-color: var(--out); background: var(--out-soft); }
+.mf-sat.sat-no_encontrado { border-color: var(--warn); }

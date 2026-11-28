@@ -10,6 +10,11 @@ export function chipsFiscales(m) {
   if (d.clase === 'ajuste') return '<span class="chip">Ajuste de saldo</span>';
   if (Number(m.msi) > 1) c.push(`<span class="chip info">${Number(m.msi)} MSI</span>`);
   if (d.fiscal && d.regimen && d.regimen !== 'sueldos') c.push(m.cfdi ? '<span class="chip ok">CFDI</span>' : '<span class="chip warn">Sin CFDI</span>');
+  // Resultado de validar ante el SAT (solo si se consultó ese mismo folio)
+  const sat = m.cfdi && m.satEstado?.uuid && m.satEstado.uuid === String(m.uuid ?? '').toUpperCase() ? m.satEstado.estado : null;
+  if (sat === 'cancelado') c.push('<span class="chip neg">CFDI cancelado</span>');
+  else if (sat === 'no_encontrado') c.push('<span class="chip warn">CFDI no encontrado</span>');
+  else if (sat === 'vigente') c.push('<span class="chip ok">Vigente en el SAT</span>');
   if (d.clase === 'deduccion') c.push(d.deducible ? '<span class="chip ok">Deducible</span>' : '<span class="chip warn">No deducible</span>');
   if (d.clase === 'actividad') c.push(d.ivaAcreditable ? '<span class="chip ok">IVA acreditable</span>' : '<span class="chip warn">IVA no acreditable</span>');
   if (m.tipo === 'entrada' && d.regimen && !d.fiscal) c.push('<span class="chip warn">Fuera de régimen</span>');
@@ -86,6 +91,7 @@ export function detalleTexto(m) {
   if (m.pagador && m.d.regimen && m.d.regimen !== 'sueldos') filas.push(['Quién pagó', PAGADORES[m.pagador]]);
   if (m.d.regimen) filas.push(['Régimen', REGIMENES[m.d.regimen].corto]);
   if (m.uuid) filas.push(['Folio fiscal (UUID)', m.uuid]);
+  if (m.uuid && m.satEstado?.uuid === String(m.uuid).toUpperCase()) filas.push(['Estado en el SAT', `${{ vigente: 'Vigente', cancelado: 'Cancelada', no_encontrado: 'No encontrada', desconocido: 'Sin respuesta clara' }[m.satEstado.estado] ?? ''} (consultado el ${fechaLarga(String(m.satEstado.en).slice(0, 10))})`]);
   if (m.contraparte) filas.push(['Cliente o proveedor', m.contraparte]);
   if (m.origen === 'intereses' && Number(m.isrRetenido) > 0) filas.push(['ISR que te retuvieron', money(Number(m.isrRetenido))], ['Interés antes de la retención', money(m.monto + Number(m.isrRetenido))]);
   if (Number(m.msi) > 1) filas.push(['Meses sin intereses', `${Number(m.msi)} mensualidades de ${money(Math.round(m.monto / Number(m.msi) * 100) / 100)}`]);

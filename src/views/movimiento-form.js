@@ -18,6 +18,7 @@ import { sugerenciaDe } from '../core/autocategoria.js';
 import { leerXmlCfdi, movimientoDeCfdi } from '../core/xml-cfdi.js';
 import { leerTicket } from '../core/ticket.js';
 import { leerQrCfdi } from '../ia/cfdi.js';
+import { datosCfdi, datosParaValidar, soyReceptor, TEXTO_SAT, explicacionSat } from '../core/cfdi-sat.js';
 
 const MESES_MSI = [3, 6, 9, 10, 12, 13, 18, 24];
 import '../styles/views/movimiento-form.css';
@@ -160,6 +161,7 @@ export function abrirFormulario({ tipo = 'entrada', mov = null, preset = null, t
       if (conIva || (cat?.clase === 'ingreso')) {
         h += `<label class="check"><input type="checkbox" name="cfdi" ${draft.cfdi ? 'checked' : ''}/> <span>Tiene factura (CFDI)${cat?.reg === 'sueldos' ? ' o recibo de nómina' : ''}<small>${draft.tipo === 'salida' ? 'A tu RFC. Sin ella no se deduce ni se acredita el IVA.' : 'Guárdala: el SAT la cruza con tu declaración.'}</small></span></label>`;
         if (draft.cfdi) h += `<label class="field"><span>Folio fiscal (UUID), opcional</span><input name="uuid" maxlength="36" value="${esc(draft.uuid ?? '')}" placeholder="XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX" /></label>`;
+        if (draft.cfdi && String(draft.uuid ?? '').trim().length === 36) h += bloqueSat();
       }
       if (cat?.reg === 'sueldos') {
         h += `<details class="more" ${draft.sueldoBruto ? 'open' : ''}><summary>Datos de tu recibo de nómina (recomendado)</summary>
@@ -232,6 +234,7 @@ export function abrirFormulario({ tipo = 'entrada', mov = null, preset = null, t
     if (t.comercio) draft.contraparte = t.comercio;
     const uuid = qr?.uuid ?? t.uuid;
     if (uuid) { draft.uuid = uuid; draft.cfdi = true; }
+    if (qr) draft.cfdiDatos = datosCfdi(qr.rfcEmisor, qr.rfcReceptor, qr.total) ?? undefined;
     catManual = false; sugerida = null; aplicarSugerencia();
     f.monto.value = draft.monto; f.fecha.value = draft.fecha;
     $$('#fTipo button', d).forEach((b) => b.setAttribute('aria-pressed', b.dataset.t === draft.tipo));
@@ -262,6 +265,37 @@ export function abrirFormulario({ tipo = 'entrada', mov = null, preset = null, t
     const dup = draft.uuid && getEstado().movimientos.some((m) => m.id !== draft.id && String(m.uuid ?? '').toUpperCase() === draft.uuid);
     info.textContent = `${{ nomina: 'Recibo de nómina', emitida: 'Factura que emitiste', recibida: 'Factura que recibiste' }[r.rol]} de ${money(draft.monto)}. Revisa la categoría y la cuenta antes de guardar.${dup ? ' Ojo: ya tienes un movimiento con ese folio fiscal.' : ''}`;
     if (dup) toast('Ya registraste una factura con ese folio fiscal', icon('alert'));
+  });
+
+  // Validar el CFDI ante el SAT (vigente, cancelado o no encontrado)
+  function bloqueSat() {
+    const r = draft.satEstado?.uuid === String(draft.uuid).trim().toUpperCase() ? draft.satEstado : null;
+    const pre = datosParaValidar(draft, perfil);
+    return `<div class="mf-sat ${r ? `sat-${r.estado}` : ''}">
+      ${r ? `<p><b>${esc(TEXTO_SAT[r.estado] ?? '')}</b> <span class="small muted">· consultado el ${esc(fechaLarga(String(r.en).slice(0, 10)))}</span><br><span class="small">${esc(explicacionSat(r, draft))}</span></p>` : ''}
+      ${!pre.ok && pre.falta === 'otro_rfc' ? `<label class="field"><span>${soyReceptor(draft) ? 'RFC de quien te facturó' : 'RFC de tu cliente'}</span><input name="rfcOtroCfdi" maxlength="13" autocomplete="off" style="text-transform:uppercase" /></label>` : ''}
+      ${!pre.ok && pre.falta === 'mi_rfc' ? '<p class="hint">Para validar ante el SAT, escribe tu RFC en <a href="#/ajustes">Ajustes</a>.</p>'
+        : `<button type="button" class="btn sm ghost" data-validar-sat>${icon('check-circle')}<span>${r ? 'Validar de nuevo' : 'Validar ante el SAT'}</span></button>`}
+      <span class="hint" data-sat-info aria-live="polite"></span></div>`;
+  }
+  f.addEventListener('click', async (ev) => {
+    const b = ev.target.closest('[data-validar-sat]');
+    if (!b) return;
+    leer();
+    const info = $('[data-sat-info]', d);
+    const p = datosParaValidar(draft, perfil, { rfcOtro: f.rfcOtroCfdi?.value ?? '' });
+    if (!p.ok) { info.textContent = p.falta === 'otro_rfc' ? 'Escribe el RFC completo (12 o 13 caracteres).' : p.falta === 'mi_rfc' ? 'Escribe tu RFC en Ajustes.' : 'Revisa el folio fiscal.'; return; }
+    b.disabled = true; info.textContent = 'Consultando al SAT…';
+    try {
+      const { validarAnteSat } = await import('../data/validar-cfdi.js');
+      const r = await validarAnteSat(p.datos);
+      draft.satEstado = { uuid: p.datos.uuid, estado: r.estado, efos: r.efos || undefined, en: r.consultado };
+      draft.cfdiDatos = { ...(draft.cfdiDatos ?? {}), re: p.datos.re, rr: p.datos.rr, tt: p.datos.tt };
+      // En un movimiento ya guardado, el resultado se guarda al momento (aunque cierres sin guardar otros cambios)
+      if (mov) aplicar((s) => ({ ...s, movimientos: s.movimientos.map((m) => (m.id === mov.id ? { ...m, satEstado: draft.satEstado, cfdiDatos: draft.cfdiDatos } : m)) }));
+      pintarExtra();
+      if (r.estado === 'cancelado') toast('Esa factura está cancelada en el SAT', icon('alert'));
+    } catch (e) { b.disabled = false; info.textContent = e?.message ?? 'No se pudo consultar.'; }
   });
 
   // Candado: no perder lo capturado por un toque accidental en Cancelar, la X o la tecla Esc
