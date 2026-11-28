@@ -51,7 +51,7 @@ describe('noticias automáticas: sala de prensa de gob.mx', () => {
   it('saca título, fecha y enlace de cada comunicado', () => {
     const f = { id: 'sat', nombre: 'SAT', tipo: 'gobmx', oficial: true };
     const n = leerGobMx(pagina, f);
-    expect(n).toEqual([{ titulo: 'Oficina Móvil del SAT cierra noviembre con visitas a 42 municipios', enlace: 'https://www.gob.mx/sat/prensa/oficina-movil-del-sat?idiom=es', extracto: '', fecha: '2026-11-23', fuente: 'SAT', oficial: true }]);
+    expect(n).toEqual([{ titulo: 'Oficina Móvil del SAT cierra noviembre con visitas a 42 municipios', enlace: 'https://www.gob.mx/sat/prensa/oficina-movil-del-sat?idiom=es', extracto: '', fecha: '2026-11-23', fuente: 'SAT', oficial: true, imagen: null }]);
     expect(leerFuente(pagina, f)).toHaveLength(1);
     expect(leerFuente(pagina, { nombre: 'X' })).toHaveLength(0); // como RSS no hay items
   });
@@ -82,5 +82,41 @@ describe('noticias automáticas: lo que devuelve la IA', () => {
   });
   it('quita etiquetas del resumen', () => {
     expect(filasDesde(notas, [{ i: 0, relevante: true, temas: ['ahorro'], regimenes: [], resumen: '<img src=x onerror=alert(1)>Sube la tasa de los pagarés.' }])[0].resumen).toBe('Sube la tasa de los pagarés.');
+  });
+});
+
+// Imagen de referencia: fragmentos reales de los RSS (28 nov 2026)
+describe('Imagen de cada noticia', () => {
+  const item = (extra) => `<item><title>Nota de prueba larga</title><link>https://medio.mx/nota</link><pubDate>Sat, 28 Nov 2026 13:57:34 -0600</pubDate>${extra}</item>`;
+  const unaNota = (x) => leerRss(`<rss><channel>${item(x)}</channel></rss>`, { nombre: 'Medio' })[0].imagen;
+  it('El Economista: enclosure con atributos en varias líneas', () => {
+    expect(unaNota(`<enclosure type="image/png"\n               length="1469621"\n               url="https://imagenes.eleconomista.com.mx/files/og_thumbnail/uploads/2026/11/27/6b09be20d231a.png"/>`))
+      .toBe('https://imagenes.eleconomista.com.mx/files/og_thumbnail/uploads/2026/11/27/6b09be20d231a.png');
+  });
+  it('El Financiero y Expansión: media:content', () => {
+    expect(unaNota('<media:content url="https://elfinanciero-elfinanciero-prod.cdn.arcpublishing.com/resizer/jdCV=/x/ADZH.png" type="image/png" height="1000" width="1776"><media:description>x</media:description></media:content>'))
+      .toBe('https://elfinanciero-elfinanciero-prod.cdn.arcpublishing.com/resizer/jdCV=/x/ADZH.png');
+    expect(unaNota('<media:content url="https://cdn-3.expansion.mx/dims4/default/ec2ecb3/2147483647/resize/1280x/quality/90/?url=https%3A%2F%2Fcdn-3.expansion.mx%2Fc7%2F1.jpeg&amp;w=1">'))
+      .toBe('https://cdn-3.expansion.mx/dims4/default/ec2ecb3/2147483647/resize/1280x/quality/90/?url=https%3A%2F%2Fcdn-3.expansion.mx%2Fc7%2F1.jpeg&w=1');
+  });
+  it('sin etiqueta de imagen usa la primera <img> del texto, también escapada', () => {
+    expect(unaNota('<description>&lt;p&gt;Hola&lt;/p&gt;&lt;img src="https://medio.mx/foto.jpg" /&gt;</description>')).toBe('https://medio.mx/foto.jpg');
+  });
+  it('no acepta http, píxeles de rastreo ni video', () => {
+    expect(unaNota('<enclosure url="http://medio.mx/a.jpg" type="image/jpeg"/>')).toBeNull();
+    expect(unaNota('<media:content url="https://medio.mx/pixel.gif"/>')).toBeNull();
+    expect(unaNota('<enclosure url="https://medio.mx/video.mp4" type="video/mp4"/>')).toBeNull();
+    expect(unaNota('')).toBeNull();
+  });
+  it('gob.mx: la imagen del comunicado', () => {
+    const html = `$("#prensa").append("<article>\\n<div class=\\"guard-of\\"><img alt=\\"Nota\\" class=\\"img_curve\\" src=\\"https://www.gob.mx/cms/uploads/press/main_image/325008/post_Notainformativa2026-1.jpeg\\" /><\\/div><time datetime=\\"2026-11-23 10:46:00\\">23<\\/time><h2>Oficina Móvil del SAT cierra noviembre<\\/h2><a href=\\"/sat/prensa/oficina-movil?idiom=es\\">Leer<\\/a><\\/article>")`;
+    const [n] = leerGobMx(html, { nombre: 'SAT', oficial: true });
+    expect(n.imagen).toBe('https://www.gob.mx/cms/uploads/press/main_image/325008/post_Notainformativa2026-1.jpeg');
+  });
+  it('la imagen llega a la fila que se guarda', () => {
+    const notas = [{ titulo: 'Nota de prueba larga', enlace: 'https://medio.mx/n', fuente: 'Medio', fecha: '2026-11-28', imagen: 'https://medio.mx/f.jpg' },
+      { titulo: 'Otra nota de prueba', enlace: 'https://medio.mx/m', fuente: 'Medio', fecha: '2026-11-28', imagen: 'javascript:alert(1)' }];
+    const filas = filasDesde(notas, [{ i: 0, relevante: true, temas: ['economia'], regimenes: [], resumen: 'Resumen de prueba suficiente.' }, { i: 1, relevante: true, temas: ['economia'], regimenes: [], resumen: 'Resumen de prueba suficiente.' }]);
+    expect(filas.map((f) => f.imagen)).toEqual(['https://medio.mx/f.jpg', null]);
   });
 });

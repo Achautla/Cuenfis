@@ -64,6 +64,17 @@ Deno.serve(async (req) => {
     const { data } = await admin.from('noticias').select('enlace').in('enlace', enlaces.slice(i, i + 100));
     data?.forEach((x) => vistos.add(x.enlace));
   }
+  // Notas ya guardadas sin imagen: se les pone la que ahora trae el RSS (pocas por corrida)
+  const conImagen = todas.filter((n) => n.imagen && vistos.has(n.enlace));
+  let imagenesPuestas = 0;
+  if (conImagen.length) {
+    const { data: sinImg } = await admin.from('noticias').select('enlace').is('imagen', null).in('enlace', conImagen.slice(0, 100).map((n) => n.enlace));
+    const faltan = new Set((sinImg ?? []).map((x) => x.enlace));
+    for (const n of conImagen.filter((x) => faltan.has(x.enlace)).slice(0, 60)) {
+      const { error } = await admin.from('noticias').update({ imagen: n.imagen }).eq('enlace', n.enlace).is('imagen', null);
+      if (!error) imagenesPuestas++;
+    }
+  }
   // Primero las oficiales, luego por fecha
   const nuevas = sinRepetir(todas, vistos).sort((a, b) => Number(b.oficial) - Number(a.oficial) || String(b.fecha).localeCompare(String(a.fecha))).slice(0, MAX_POR_CORRIDA);
 
@@ -99,7 +110,7 @@ Deno.serve(async (req) => {
   await admin.from('noticias').delete().eq('automatica', true).lt('fecha', viejo);
 
   const fuentes = Object.fromEntries(resultados.map((r) => [r.id, r.estado === 200 ? r.notas.length : `falla ${r.estado}${'error' in r ? ` ${r.error}` : ''}`]));
-  const resumen = { fuentes, candidatas: nuevas.length, guardadas, publicadas, costo_usd: Number(costoUsd.toFixed(5)), errores, ms: Date.now() - inicio };
+  const resumen = { fuentes, candidatas: nuevas.length, guardadas, publicadas, imagenes: imagenesPuestas, costo_usd: Number(costoUsd.toFixed(5)), errores, ms: Date.now() - inicio };
   await admin.from('noticias_corridas').insert({ detalle: resumen });
   return json(resumen);
 });

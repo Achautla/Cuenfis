@@ -28,7 +28,8 @@ function csp(env) {
     process.env.CAP === '1' ? "script-src 'self' 'unsafe-inline'" : "script-src 'self'",
     "style-src 'self' 'unsafe-inline'",
     "font-src 'self'",
-    `img-src 'self' data: blob:${sb ? ' ' + sb : ''}`,
+    // https: para la imagen de referencia de cada noticia (la sirve el medio que la publicó)
+    `img-src 'self' data: blob: https:${sb ? ' ' + sb : ''}`,
     `connect-src 'self' data:${sb ? ` ${sb} ${ws}` : ''}`,
     "worker-src 'self' blob:",
     "manifest-src 'self'",

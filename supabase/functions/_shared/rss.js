@@ -43,6 +43,33 @@ const campo = (item, tag) => {
   return m ? limpiarTexto(m[1]) : '';
 };
 
+/** Solo direcciones https de imagen, sin espacios ni comillas; las de rastreo de 1 px no sirven. */
+export function imagenValida(u) {
+  const s = String(u ?? '').trim().replace(/&amp;/g, '&');
+  if (!/^https:\/\/[^\s"'<>]+$/.test(s) || s.length > 600) return null;
+  if (/pixel|tracking|1x1|spacer|blank\.gif|feedburner|gravatar/i.test(s)) return null;
+  return s;
+}
+
+/**
+ * Imagen de referencia de una nota de RSS: media:content o media:thumbnail, enclosure de imagen
+ * o la primera <img> de la descripción (algunos medios la mandan escapada).
+ */
+export function imagenDe(item) {
+  const b = String(item ?? '');
+  const attr = (tag, a) => [...b.matchAll(new RegExp(`<${tag}\\b([^>]*)>`, 'gi'))].map((m) => ({ url: m[1].match(new RegExp(`${a}="([^"]+)"`, 'i'))?.[1], tipo: m[1].match(/type="([^"]+)"/i)?.[1] ?? '', medio: m[1].match(/medium="([^"]+)"/i)?.[1] ?? '' }));
+  const candidatas = [
+    ...attr('media:content', 'url').filter((x) => !x.tipo || /^image\//i.test(x.tipo) || x.medio === 'image'),
+    ...attr('media:thumbnail', 'url'),
+    ...attr('enclosure', 'url').filter((x) => /^image\//i.test(x.tipo) || /\.(jpe?g|png|webp|gif)(\?|$)/i.test(x.url ?? '')),
+  ].map((x) => x.url);
+  const html = b.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"');
+  const img = html.match(/<img\b[^>]*\bsrc="([^"]+)"/i)?.[1];
+  if (img) candidatas.push(img);
+  for (const c of candidatas) { const v = imagenValida(c); if (v) return v; }
+  return null;
+}
+
 /** Fecha AAAA-MM-DD en hora del centro de México. */
 export function fechaMx(d) {
   if (/^\d{4}-\d{2}-\d{2}$/.test(String(d ?? '').trim())) return String(d).trim(); // solo fecha: se queda igual
@@ -66,7 +93,7 @@ export function leerRss(xml, fuente) {
     const resumen = campo(b, 'description') || campo(b, 'summary');
     const fecha = fechaMx(campo(b, 'pubDate') || campo(b, 'published') || campo(b, 'updated') || campo(b, 'dc:date'));
     if (!titulo || !/^https:\/\/[^\s"<>]+$/.test(enlace)) continue;
-    out.push({ titulo: recortar(titulo, 140), enlace, extracto: recortar(resumen === titulo ? '' : resumen, 400), fecha, fuente: fuente.nombre, oficial: !!fuente.oficial });
+    out.push({ titulo: recortar(titulo, 140), enlace, extracto: recortar(resumen === titulo ? '' : resumen, 400), fecha, fuente: fuente.nombre, oficial: !!fuente.oficial, imagen: imagenDe(b) });
   }
   return out.sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
 }
@@ -80,7 +107,9 @@ export function leerGobMx(texto, fuente) {
     const ruta = a.match(/href="(\/[a-z0-9-]+\/prensa\/[^"\s<>]+)"/i)?.[1];
     const fecha = a.match(/datetime="(\d{4}-\d{2}-\d{2})/)?.[1] ?? null;
     if (!titulo || !ruta) continue;
-    out.push({ titulo: recortar(titulo, 140), enlace: `https://www.gob.mx${ruta.replace(/&amp;/g, '&')}`, extracto: '', fecha, fuente: fuente.nombre, oficial: !!fuente.oficial });
+    const src = a.match(/<img\b[^>]*\bsrc="([^"]+)"/i)?.[1];
+    const imagen = imagenValida(src?.startsWith('/') ? `https://www.gob.mx${src}` : src);
+    out.push({ titulo: recortar(titulo, 140), enlace: `https://www.gob.mx${ruta.replace(/&amp;/g, '&')}`, extracto: '', fecha, fuente: fuente.nombre, oficial: !!fuente.oficial, imagen });
   }
   return out.sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
 }
@@ -162,7 +191,7 @@ export function filasDesde(notas, clasif) {
       titulo: n.titulo.length >= 5 ? n.titulo : `${n.titulo} (nota)`,
       // Las descartadas también se guardan (ocultas) para no volver a clasificarlas
       resumen: resumen.length >= 10 ? resumen : 'Nota descartada por no ser de finanzas personales.',
-      enlace: n.enlace, fuente: n.fuente, temas, regimenes,
+      enlace: n.enlace, fuente: n.fuente, temas, regimenes, imagen: imagenValida(n.imagen),
       fecha: n.fecha ?? new Date().toISOString().slice(0, 10),
       publicada, automatica: true, oficial: n.oficial,
     });

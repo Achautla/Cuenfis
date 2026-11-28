@@ -20,7 +20,18 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/atajos" />
         </activity>
+
+        <!-- Widgets de la pantalla de inicio: muestran lo último que calculó la app -->
+        <receiver android:name=".ResumenWidget" android:exported="false" android:label="@string/widget_resumen_nombre">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_resumen_info" />
+        </receiver>
+        <receiver android:name=".RapidoWidget" android:exported="false" android:label="@string/widget_rapido_nombre">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_rapido_info" />
+        </receiver>
 
         <provider
             android:name="androidx.core.content.FileProvider"

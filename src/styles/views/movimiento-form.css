@@ -22,3 +22,5 @@ details.more[open] summary { margin-bottom: 12px; }
 .mf-xml .hint { flex: 1 1 200px; }
 .mf-sug { display: flex; align-items: center; gap: 6px; margin: -4px 0 8px; }
 .mf-sug svg.i { width: 14px; height: 14px; flex: none; color: var(--accent); }
+/* Desde el atajo "Ticket" del teléfono: se señala el botón para tomar la foto */
+.mf-xml .btn.resalta { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); color: var(--accent); }

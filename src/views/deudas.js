@@ -6,7 +6,10 @@ import { TIPOS_CUENTA } from '../data/catalogo.js';
 import { compararEstrategias } from '../core/salir-deudas.js';
 import * as indicadores from '../data/indicadores.js';
 import { icon } from '../ui/icons.js';
-import { $, esc, money, pct, fechaLarga, toast } from '../ui/dom.js';
+import { $, esc, money, pct, fechaLarga, toast, nombreMes } from '../ui/dom.js';
+
+// Banxico publica CETES e inflación como dato del mes: se muestra «octubre 2026», no «1 de octubre»
+const fechaInd = (f) => (String(f).endsWith('-01') ? nombreMes(f.slice(0, 7)).toLowerCase() : fechaLarga(f));
 import { abrirFormulario } from './movimiento-form.js';
 import '../styles/views/deudas.css';
 
@@ -121,7 +124,7 @@ function rendimientosHTML(foto) {
       <div><span>Estimado al mes</span><b class="num pos">${money(res.estimadoMes)}</b></div>
       <div><span>Intereses registrados en ${y}</span><b class="num">${money(res.registrados.nominal)}</b>${res.registrados.retenido ? `<small>ISR retenido ${money(res.registrados.retenido)}</small>` : ''}</div>
     </div>` : ''}
-    ${cetes || inf ? `<p class="small muted r-ind">${icon('chart')} ${cetes ? `CETES a 28 días: <b>${fmtPct(cetes.valor / 100)}</b> (${esc(fechaLarga(cetes.fecha))})` : ''}${cetes && inf ? ' · ' : ''}${inf ? `Inflación anual: <b>${fmtPct(inf.valor / 100)}</b> (${esc(fechaLarga(inf.fecha))})` : ''}. Fuente: Banco de México.</p>` : ''}
+    ${cetes || inf ? `<p class="small muted r-ind">${icon('chart')} ${cetes ? `CETES a 28 días: <b>${fmtPct(cetes.valor / 100)}</b> (${esc(fechaInd(cetes.fecha))})` : ''}${cetes && inf ? ' · ' : ''}${inf ? `Inflación anual: <b>${fmtPct(inf.valor / 100)}</b> (${esc(fechaInd(inf.fecha))})` : ''}. Fuente: Banco de México.</p>` : ''}
     ${cuentas.length ? cuentas.map((c) => cuentaRend(foto, c, inflacion)).join('') : `<div class="card empty">${icon('trending')}<p>No tienes cuentas de débito, ahorro o inversión.</p><a class="btn" href="#/ajustes">${icon('plus')}Agregar en Ajustes</a></div>`}
     <div class="notice">${icon('book')}<span><b>Los intereses se consideran en tu anual.</b>Tu banco o SOFIPO te retiene ISR sobre el capital (${fmtPct(res.cuentas[0]?.tasaRetencion ?? 0.009)} anual en ${y}) y en febrero te da una constancia con el interés real y lo retenido. Registra cada rendimiento con lo que llegó a tu cuenta y, si lo sabes, el ISR retenido. Por ahora Cuenfis solo te informa: no suma los intereses a tu cálculo de la anual.</span></div>`;
 }

@@ -4,4 +4,14 @@
     <string name="title_activity_main">Cuenfis</string>
     <string name="package_name">mx.cuenfis.app</string>
     <string name="custom_url_scheme">mx.cuenfis.app</string>
+    <string name="widget_resumen_nombre">Mi dinero</string>
+    <string name="widget_resumen_desc">Tu disponible real, los gastos del mes y botones para registrar</string>
+    <string name="widget_rapido_nombre">Registro rápido</string>
+    <string name="widget_rapido_desc">Botones para registrar un gasto, un ingreso o un ticket, sin cifras a la vista</string>
+    <string name="atajo_gasto">Gasto</string>
+    <string name="atajo_gasto_largo">Registrar un gasto</string>
+    <string name="atajo_ingreso">Ingreso</string>
+    <string name="atajo_ingreso_largo">Registrar un ingreso</string>
+    <string name="atajo_ticket">Ticket</string>
+    <string name="atajo_ticket_largo">Leer un ticket</string>
 </resources>

@@ -20,7 +20,7 @@ let remotas = leer(COPIA, { filas: [], en: null }).filas;
 export async function actualizar() {
   if (!nube.disponible) return false;
   try {
-    const { data, error } = await nube.sb.from('noticias').select('id, titulo, resumen, enlace, fuente, temas, regimenes, fecha, automatica, oficial').eq('publicada', true).order('fecha', { ascending: false }).limit(60);
+    const { data, error } = await nube.sb.from('noticias').select('id, titulo, resumen, enlace, fuente, temas, regimenes, fecha, automatica, oficial, imagen').eq('publicada', true).order('fecha', { ascending: false }).limit(60);
     if (error) return false;
     remotas = (data ?? []).filter((n) => !n.enlace || /^https:\/\//.test(n.enlace));
     guardar(COPIA, { filas: remotas, en: new Date().toISOString() });

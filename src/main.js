@@ -56,6 +56,7 @@ import { getFoto } from './data/store.js';
 import { nativo } from './native.js';
 import * as huella from './ui/huella.js';
 import { iniciarTeclado } from './ui/teclado.js';
+import { actualizarWidget, escucharAcciones } from './ui/widget.js';
 
 // p: aparece en la barra inferior del celular; el resto va en "Más". g: grupo del menú. ver: cuándo se muestra.
 const RUTAS = {
@@ -235,6 +236,11 @@ render();
 entrada($('#main'));
 vigilarTablas($('#main'));
 huella.iniciar();
+// Widgets y atajos de Android
+suscribir(actualizarWidget);
+alRecalcular(actualizarWidget);
+actualizarWidget();
+escucharAcciones((a) => abrirFormulario(a));
 iniciarTeclado();
 
 // Avisos del dispositivo al abrir la app y al volver a ella
