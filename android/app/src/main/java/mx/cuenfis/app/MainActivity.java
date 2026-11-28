@@ -15,6 +15,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(ImpresoraPlugin.class); // antes de super.onCreate para que la web lo encuentre
         registerPlugin(SonidoPlugin.class);
+        registerPlugin(LectorTextoPlugin.class);
         super.onCreate(savedInstanceState);
         ajustarAlTeclado();
     }
