@@ -45,3 +45,10 @@
 .decl-nosum-lista li { display: flex; align-items: center; gap: 10px; font-size: 14px; }
 .decl-nosum-lista li span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .decl-nosum-lista li b { display: inline; margin: 0; font-family: var(--font-num); }
+/* Cierre de año */
+.cierre { display: grid; gap: 12px; }
+.cierre .card-head { margin-bottom: 0; }
+.ci-fila { display: grid; gap: 6px; }
+.ci-top { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 14px; }
+.ci-fila small { font-size: 12px; color: var(--ink-3); }
+.cierre p { margin: 0; }

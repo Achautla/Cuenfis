@@ -101,6 +101,7 @@ export function render(main) {
           <button class="btn" id="demo">${icon('sparkle')}Cargar datos de ejemplo</button>
           <button class="btn danger" id="borrar">${icon('trash')}Borrar todo</button>
         </div>
+        ${nube.getUsuario() ? '' : `<label class="check" style="margin-top:14px"><input type="checkbox" id="avisoResp" ${e.preferencias?.respaldo?.aviso === false ? '' : 'checked'}/> <span>Recordarme cada mes descargar un respaldo<small>${e.preferencias?.respaldo?.ultimo ? `Último respaldo: ${esc(fechaLarga(e.preferencias.respaldo.ultimo))}.` : 'Aún no descargas ninguno.'}</small></span></label>`}
       </div>
     </div>
     <p class="disclaimer">Cuenfis ${version} · Cálculos estimados con ${esc(leyenda(+getFoto().hoy.slice(0, 4)))}, no son asesoría fiscal. <a href="#/legal">Información legal</a></p>
@@ -190,7 +191,9 @@ export function render(main) {
   $('#fCta', main).onsubmit = (ev) => { ev.preventDefault(); const f = new FormData(ev.target);
     aplicar((s) => ({ ...s, cuentas: [...s.cuentas, { id: nuevoId(), nombre: f.get('nombre').trim(), tipo: f.get('tipo'), saldoInicial: Number(f.get('saldoInicial')) || 0 }] })); toast('Cuenta agregada', icon('check-circle')); };
 
-  $('#exp', main).onclick = () => descargar(`cuenfis-respaldo-${hoyISO()}.json`, JSON.stringify(getEstado(), null, 2), 'application/json');
+  const prefRespaldo = (cambios) => aplicar((s) => ({ ...s, preferencias: { ...(s.preferencias ?? {}), respaldo: { ...(s.preferencias?.respaldo ?? {}), ...cambios } } }));
+  $('#exp', main).onclick = () => { descargar(`cuenfis-respaldo-${hoyISO()}.json`, JSON.stringify(getEstado(), null, 2), 'application/json'); prefRespaldo({ ultimo: hoyISO() }); };
+  $('#avisoResp', main)?.addEventListener('change', (ev) => prefRespaldo({ aviso: ev.target.checked }));
   $('#imp', main).onchange = async (ev) => {
     let data;
     try { data = JSON.parse(await ev.target.files[0].text()); }

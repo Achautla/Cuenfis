@@ -1,14 +1,49 @@
 import { getFoto, getEstado, aplicar } from '../data/store.js';
 import { moduloActivo } from '../core/modulos.js';
 import { saldoAl } from '../core/deudas.js';
+import { patrimonioMensual } from '../core/patrimonio.js';
 import { cuadrarSaldo } from '../data/acciones.js';
 import { confirmar } from '../ui/confirmar.js';
 import { TIPOS_CUENTA } from '../data/catalogo.js';
 import { vigenteEnRango } from '../core/regimen.js';
 import { icon } from '../ui/icons.js';
-import { esc, money, nombreMes, countTo, $, toast, fechaLarga } from '../ui/dom.js';
+import { esc, money, nombreMes, countTo, $, toast, fechaLarga, Mes } from '../ui/dom.js';
 import { leyenda } from '../ui/fuente.js';
 import '../styles/views/balance.css';
+
+/** Gráfica de líneas sencilla en SVG: Tengo, Debo y Patrimonio por mes. */
+function graficaPatrimonio(pm) {
+  const xs = pm.meses;
+  const W = 320, H = 150, P = 6;
+  const vals = xs.flatMap((x) => [x.tengo, x.debo, x.neto]);
+  const min = Math.min(0, ...vals), max = Math.max(1, ...vals);
+  const X = (i) => P + (xs.length === 1 ? (W - 2 * P) / 2 : i * (W - 2 * P) / (xs.length - 1));
+  const Y = (v) => P + (H - 2 * P) * (1 - (v - min) / (max - min || 1));
+  const linea = (k, cls) => `<polyline class="${cls}" points="${xs.map((x, i) => `${X(i).toFixed(1)},${Y(x[k]).toFixed(1)}`).join(' ')}" />${xs.map((x, i) => `<circle class="${cls}" cx="${X(i).toFixed(1)}" cy="${Y(x[k]).toFixed(1)}" r="2.5"><title>${esc(nombreMes(x.clave))}: ${money(x[k])}</title></circle>`).join('')}`;
+  const cero = min < 0 ? `<line class="pt-cero" x1="0" x2="${W}" y1="${Y(0).toFixed(1)}" y2="${Y(0).toFixed(1)}" />` : '';
+  return `<svg class="pt-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Tengo, debo y patrimonio por mes">${cero}${linea('tengo', 'pt-tengo')}${linea('debo', 'pt-debo')}${linea('neto', 'pt-neto')}</svg>
+    <div class="pt-ejes small muted">${xs.map((x) => `<span>${esc(Mes(+x.clave.slice(5) - 1).slice(0, 3))}</span>`).join('')}</div>`;
+}
+
+const MESES_LARGO = (k) => `${Mes(+k.slice(5) - 1).toLowerCase()}${k.slice(0, 4) !== getFoto().hoy.slice(0, 4) ? ` de ${k.slice(0, 4)}` : ''}`;
+
+function patrimonioHTML(foto) {
+  const pm = patrimonioMensual(foto, 12);
+  const ult = pm.meses.at(-1);
+  const signo = (n) => (n > 0 ? '+' : n < 0 ? '−' : '') + money(Math.abs(n));
+  return `<div class="card patrimonio">
+    <div class="card-head"><h2>${icon('trending')} Patrimonio en el tiempo</h2></div>
+    <p class="small muted" style="margin-bottom:10px">Lo que tienes menos lo que debes en tarjetas y préstamos, al cierre de cada mes.</p>
+    <div class="pt-res">
+      <div><span>Patrimonio hoy</span><b class="num">${money(ult.neto)}</b></div>
+      ${pm.cambioMes != null ? `<div><span>Contra el mes pasado</span><b class="num ${pm.cambioMes >= 0 ? 'pos' : 'neg'}">${signo(pm.cambioMes)}</b></div>` : ''}
+      ${pm.meses.length > 2 ? `<div><span>Desde ${esc(MESES_LARGO(pm.meses[0].clave))}</span><b class="num ${pm.cambioPeriodo >= 0 ? 'pos' : 'neg'}">${signo(pm.cambioPeriodo)}</b><small>Mejoraste en ${pm.mejoresMeses} de ${pm.meses.length - 1} meses</small></div>` : ''}
+    </div>
+    ${graficaPatrimonio(pm)}
+    <div class="legend pt-ley"><span><i class="pt-tengo"></i>Tengo</span><span><i class="pt-debo"></i>Debo</span><span><i class="pt-neto"></i>Patrimonio</span></div>
+    <p class="small muted" style="margin-top:8px">No incluye impuestos por pagar: esos solo se conocen al día de hoy y ya se restan en tu Disponible real.</p>
+  </div>`;
+}
 
 export function render(main) {
   const foto = getFoto();
@@ -66,6 +101,8 @@ export function render(main) {
       <p class="small" id="cuadrarInfo" aria-live="polite"></p>
       <button class="btn primary">${icon('check')}Cuadrar saldo</button>
     </form>` : ''}
+
+    ${moduloActivo(getEstado(), 'patrimonio') ? patrimonioHTML(foto) : ''}
 
     ${tuvoResico ? `<div class="card">
       <div class="card-head"><h2>${icon('landmark')} Bolsa SAT</h2></div>

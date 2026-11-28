@@ -7,6 +7,7 @@ import { estadoPresupuestos } from './presupuestos.js';
 import { ym } from './motor.js';
 import { r2, params, fechaLimiteMensual } from './fiscal.js';
 import { cuentaRinde, estadoRendimiento, institucionesConIntereses } from './rendimientos.js';
+import { cierreAnio } from './cierre.js';
 
 const dias = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
 const pad = (n) => String(n).padStart(2, '0');
@@ -14,9 +15,10 @@ const nombreMesCorto = (k) => ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'ju
 const fmt = (n) => '$' + r2(n).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 /**
+ * @param {{sinNube?: boolean}} opciones sinNube: el usuario no tiene sesión en la nube (para el aviso de respaldo)
  * @returns {{id, nivel: 'urgente'|'pronto'|'info', titulo, texto, fecha, ruta}[]} ordenados por urgencia y fecha
  */
-export function recordatorios(estado, foto, hoy = foto.hoy) {
+export function recordatorios(estado, foto, hoy = foto.hoy, opciones = {}) {
   const out = [];
   const [y, m] = hoy.split('-').map(Number);
 
@@ -87,6 +89,26 @@ export function recordatorios(estado, foto, hoy = foto.hoy) {
         titulo: `Descarga tus constancias de intereses de ${y - 1}`,
         texto: `De: ${inst.slice(0, 4).map((c) => c.nombre).join(', ')}${inst.length > 4 ? ' y otras' : ''}. Las necesitas para tu declaración anual.` });
     }
+  }
+
+  // Cierre de año (función opcional): en noviembre y diciembre, lo que aún se puede hacer para la anual
+  if (estado.modulos?.cierre && m >= 11) {
+    const ci = cierreAnio(foto, y, hoy);
+    const falta = r2((ci.deducciones?.falta ?? 0) + (ci.retiro?.falta ?? 0));
+    const sinCfdi = ci.pendientes.deducciones.n + ci.pendientes.actividad.n + ci.pendientes.cobros.n;
+    if (ci.hayAcciones && (falta > 0 || sinCfdi)) out.push({ id: `cierre-${y}-${m}`, nivel: 'info', fecha: `${y}-12-31`, ruta: 'declaracion',
+      titulo: `Cierre de ${y}: quedan ${ci.diasRestantes} días`,
+      texto: [falta > 0 && ci.ahorroMax > 0 ? `Aún puedes deducir hasta ${fmt(falta)} (te ahorraría unos ${fmt(ci.ahorroMax)} de ISR).` : '',
+        sinCfdi ? `${sinCfdi} movimiento(s) del año sin CFDI o sin cumplir requisitos.` : ''].filter(Boolean).join(' ') });
+  }
+
+  // Respaldo: quien no usa la nube lo pierde todo si pierde el teléfono. Un aviso al mes, se puede apagar.
+  const resp = estado.preferencias?.respaldo ?? {};
+  if (opciones.sinNube && resp.aviso !== false && (estado.movimientos ?? []).length) {
+    const ultimo = resp.ultimo ?? null;
+    if (!ultimo || dias(ultimo, hoy) >= 30) out.push({ id: `respaldo-${ym(hoy)}`, nivel: 'info', fecha: hoy, ruta: 'ajustes',
+      titulo: ultimo ? `Tu último respaldo es del ${ultimo.slice(8, 10)} de ${nombreMesCorto(ultimo.slice(0, 7))}` : 'Descarga un respaldo de tus datos',
+      texto: 'Tus datos solo están en este teléfono. Descarga un respaldo o crea una cuenta para guardarlos en la nube.' });
   }
 
   // RESICO cerca del límite anual de ingresos

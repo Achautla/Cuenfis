@@ -56,6 +56,12 @@ tests/             Escenarios de auditoría con resultados calculados a mano
 - Cuadrar saldo (opcional): registra un "Ajuste de saldo" por la diferencia con el banco; no es gasto, ingreso ni impuesto.
 - Rendimientos (opcional): pestaña en Tarjetas y deudas para cuentas de débito, ahorro o inversión con tasa. Interés estimado = saldo que rinde (con tope) × tasa × días / 365; retención de ISR estimada con `intereses.retencionAnual` de la LIF del año (0.50% 2025, 0.90% 2026) sobre el capital. Los intereses se registran como Otro ingreso, origen "Intereses o rendimientos", con el ISR retenido opcional. En la anual solo informan (`anual.intereses`); la constancia de la institución es el dato final.
 - Indicadores (CETES 28 días e inflación anual): la función `indicadores-banxico` los lee una vez al día de la API SIE de Banxico (secreto `BANXICO_TOKEN`) y los guarda en la tabla `indicadores`. Sin datos, nada depende de ellos.
+- Calendario (opcional, `#/calendario`): reúne cortes y fechas límite de tarjetas, pagos de préstamos con día, declaración RESICO del mes anterior, anual en abril, recurrentes, plazos que vencen, cobros esperados y metas, más lo que entró y salió cada día. Se ve el mes actual y los anteriores.
+- Patrimonio (opcional, en Balance): tengo − debo al cierre de cada mes con `saldoAl`. No incluye impuestos por pagar (solo se conocen al día de hoy).
+- Plan para salir de deudas (opcional): presupuesto fijo = mínimos + extra; avalancha (mayor tasa) contra bola de nieve (menor saldo) contra solo mínimos. Interés de tarjeta con IVA; mínimo de tarjeta fijo al de hoy. Se guarda `estado.planDeudas.extra`.
+- Cierre de año (opcional): falta para el tope de deducciones y de aportaciones al retiro, ISR que ahorraría, y movimientos sin CFDI. Aviso en noviembre y diciembre.
+- Respaldo: sin sesión en la nube, aviso mensual para descargar el respaldo (`preferencias.respaldo.ultimo`); se apaga en Ajustes.
+- Textos de ayuda con `{umaN}` se convierten en pesos con la UMA del año (`conUma` en fiscal.js); no se escriben montos de UMA a mano.
 - Migraciones: `src/data/migraciones.js` sube los datos viejos al esquema actual al abrirlos; `tests/regresion.test.js` falla si cambia cualquier cifra de los datos de ejemplo.
 - Facturas emitidas: no cuentan para impuestos hasta registrar el cobro, que usa la categoría del régimen con actividad vigente en la fecha del cobro. "Clientes y cobros" solo aparece a quien tiene (o tuvo en el último año) un régimen con actividad.
 

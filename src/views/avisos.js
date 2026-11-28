@@ -1,5 +1,6 @@
 import { getEstado, getFoto } from '../data/store.js';
 import { recordatorios } from '../core/recordatorios.js';
+import * as nube from '../data/nube.js';
 import * as notif from '../ui/notificaciones.js';
 import { nativo } from '../native.js';
 import { icon } from '../ui/icons.js';
@@ -7,11 +8,11 @@ import { $, esc, fechaLarga, toast } from '../ui/dom.js';
 import { sonar } from '../ui/sonidos.js';
 import '../styles/views/avisos.css';
 
-const ICONO = { declaracion: 'file', deudas: 'credit-card', recurrentes: 'clock', clientes: 'receipt', presupuestos: 'target' };
+const ICONO = { ajustes: 'download', declaracion: 'file', deudas: 'credit-card', recurrentes: 'clock', clientes: 'receipt', presupuestos: 'target' };
 
 export function render(main) {
   const estado = getEstado(), foto = getFoto();
-  const lista = recordatorios(estado, foto);
+  const lista = recordatorios(estado, foto, foto.hoy, { sinNube: !nube.getUsuario() });
   const sop = notif.soportadas(), on = notif.activas();
   const bloqueadas = notif.bloqueadas();
 

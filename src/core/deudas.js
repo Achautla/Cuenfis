@@ -54,6 +54,17 @@ export function comprasMsi(foto, cuenta, ultimoCorte) {
   return { compras, pendienteAlCorte, porVencer, mensualidadesCorte };
 }
 
+/** Fecha límite de pago de un corte: el día de pago siguiente al corte (o 20 días después si no se capturó). */
+export function limitePagoDeCorte(cuenta, corte) {
+  if (!cuenta.diaPago) return masDias(corte, 20);
+  const [cy, cm] = corte.split('-').map(Number);
+  const f = fechaDia(cy, cm, cuenta.diaPago);
+  return f <= corte ? fechaDia(cy, cm + 1, cuenta.diaPago) : f;
+}
+
+/** Fecha de corte de la tarjeta en el mes de `y`-`m` (1-12). */
+export const corteDelMes = (cuenta, y, m) => fechaDia(y, m, cuenta.diaCorte);
+
 /** Estado de una tarjeta de crédito a la fecha `hoy`. */
 export function estadoTarjeta(foto, cuenta, hoy = foto.hoy) {
   const limite = Number(cuenta.limite) || 0;
@@ -67,12 +78,7 @@ export function estadoTarjeta(foto, cuenta, hoy = foto.hoy) {
   const ultimoCorte = corteEsteMes <= hoy ? corteEsteMes : fechaDia(y, m - 1, cuenta.diaCorte);
   const [cy, cm] = ultimoCorte.split('-').map(Number);
   const proximoCorte = fechaDia(cy, cm + 1, cuenta.diaCorte);
-  // Fecha límite de pago: el día de pago siguiente al corte (o 20 días después si no se capturó)
-  let limitePago;
-  if (cuenta.diaPago) {
-    limitePago = fechaDia(cy, cm, cuenta.diaPago);
-    if (limitePago <= ultimoCorte) limitePago = fechaDia(cy, cm + 1, cuenta.diaPago);
-  } else limitePago = masDias(ultimoCorte, 20);
+  const limitePago = limitePagoDeCorte(cuenta, ultimoCorte);
 
   const saldoTotalCorte = Math.max(0, saldoAl(foto, cuenta, ultimoCorte));
   // Con "Compras a meses" activa, las mensualidades que aún no vencen no entran al pago del corte

@@ -5,6 +5,8 @@ import { params, redondeoSat, fechaLimiteMensual } from '../core/fiscal.js';
 import { reglas } from '../core/reglas.js';
 import { chipFuente, avisoProvisional, leyenda } from '../ui/fuente.js';
 import { regimenesEnRango } from '../core/regimen.js';
+import { moduloActivo } from '../core/modulos.js';
+import { cierreAnio } from '../core/cierre.js';
 import { icon } from '../ui/icons.js';
 import { $, esc, money, pct, nombreMes, fechaLarga, fechaCorta, toast, descargar } from '../ui/dom.js';
 import { confirmar } from '../ui/confirmar.js';
@@ -173,12 +175,34 @@ function iva(m) {
   ${no.length ? `<div class="notice warn">${icon('alert')}<span><b>${no.length} gasto(s) de tu actividad no cuentan para el IVA.</b>${esc(no.map((x) => x.d.motivos[0]).filter(Boolean)[0] ?? '')}</span></div>` : ''}`;
 }
 
+/** Cierre de año (función opcional): lo que todavía se puede hacer antes del 31 de diciembre. */
+function cierreHTML(foto, y) {
+  const ci = cierreAnio(foto, y);
+  const barra = (x, titulo, texto) => `<div class="ci-fila"><div class="ci-top"><b>${titulo}</b><span class="num">${money(x.usado)} de ${money(x.limite)}</span></div>
+    <div class="d-track"><i style="--w:${x.limite ? Math.min(100, x.usado / x.limite * 100) : 0}%"></i></div>
+    <small>${x.falta > 0 ? `Te faltan ${money(x.falta)}. ${texto}` : 'Ya llegaste al tope.'}</small></div>`;
+  const pend = ci.pendientes;
+  const lista = [
+    pend.deducciones.n ? `${pend.deducciones.n} gasto(s) deducible(s) por ${money(pend.deducciones.monto)} aún no cumplen: pide el CFDI a tu RFC y paga con tarjeta o transferencia.` : '',
+    pend.actividad.n ? `${pend.actividad.n} gasto(s) de tu actividad por ${money(pend.actividad.monto)} sin CFDI: su IVA no se acredita.` : '',
+    pend.cobros.n ? `${pend.cobros.n} cobro(s) por ${money(pend.cobros.monto)} sin factura emitida.` : '',
+  ].filter(Boolean);
+  return `<div class="card cierre">
+    <div class="card-head"><h2>${icon('calendar')} Cierre de ${y}</h2><span class="spacer"></span><span class="chip ${ci.diasRestantes <= 31 ? 'warn' : 'info'}">${ci.diasRestantes ? `Quedan ${ci.diasRestantes} días` : 'Último día'}</span></div>
+    ${ci.deducciones ? `${barra(ci.deducciones, 'Deducciones personales', 'Gastos médicos, dentales, lentes, hospital o seguro de gastos médicos, con CFDI y pagados con tarjeta o transferencia.')}
+      ${barra(ci.retiro, 'Aportaciones voluntarias al retiro', 'Afore o plan personal de retiro: se deducen con su propio tope.')}
+      ${ci.ahorroMax > 0 ? `<p class="small">Si usaras todo lo que falta, tu ISR anual bajaría unos <b class="num pos">${money(ci.ahorroMax)}</b>${ci.tasaMarginal ? ` (cerca de ${pct(ci.tasaMarginal)} de cada peso que deduces)` : ''}. Solo conviene en gastos que de todos modos ibas a hacer.</p>` : ''}`
+      : '<p class="small muted">Las deducciones personales se aplican en la anual de sueldos. Con tu régimen actual, revisa sobre todo tus CFDI.</p>'}
+    ${lista.length ? `<div class="notice warn">${icon('alert')}<span><b>Antes de cerrar el año</b><ul class="decl-nosum-lista">${lista.map((t) => `<li><span>${t}</span></li>`).join('')}</ul></span></div>` : `<p class="small muted">${icon('check-circle')} Tus movimientos del año tienen sus CFDI.</p>`}
+  </div>`;
+}
+
 function anual(y) {
   const foto = getFoto();
   const an = foto.anual(y);
   const p = params(y);
   const ded = an.deducciones;
-  let h = '';
+  let h = moduloActivo(getEstado(), 'cierre') && y === +foto.hoy.slice(0, 4) ? cierreHTML(foto, y) : '';
   if (an.tieneSueldos) {
     h += `<div class="sat"><h3>Declaración anual ${y} · se presenta en abril de ${y + 1}</h3>
       <p class="tabn">Ingresos por sueldos y salarios</p>
