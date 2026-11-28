@@ -222,7 +222,11 @@ function otrosIngresos(an, y) {
   if (o.informarArt90) puntos.push(`Tus préstamos, regalos y premios de ${y} suman ${money(o.art90)}: pasan de ${money(o.limiteArt90)}, así que <b>debes informarlos en tu anual</b> (art. 90 LISR).`);
   if (o.informarExentos) puntos.push(`Tus ingresos exentos (regalos, herencias, venta de tu casa) suman ${money(o.exentos)}: pasan de ${money(o.limiteExentos)}, así que <b>se informan en tu anual</b> (art. 150 LISR).`);
   if (o.regaloGravado > 0) puntos.push(`Los regalos de personas que no son tu familia directa suman ${money(o.regaloOtro)}. Solo están exentos ${money(o.topeRegalo)} (3 UMA anuales); <b>${money(o.regaloGravado)} serían ingreso que se declara en la anual</b>.`);
-  if (o.intereses) puntos.push('Registraste intereses o rendimientos: pide la constancia de tu banco; los intereses reales se consideran en la anual.');
+  if (o.intereses) {
+    const it = an.intereses;
+    const cifras = it?.movimientos ? ` Llevas registrados ${money(it.nominal)} de intereses${it.retenido ? `, con ${money(it.retenido)} de ISR retenido` : ''}.` : '';
+    puntos.push(`Registraste intereses o rendimientos.${cifras} Pide la constancia de cada institución (CFDI de retenciones): ahí viene el interés real, que es lo que se considera en la anual, y el ISR retenido que se acredita. Por ahora Cuenfis solo te lo informa; no lo suma a tu cálculo.`);
+  }
   if (o.comoActividad) puntos.push(`${o.comoActividad === 1 ? 'Una entrada marcada' : `${o.comoActividad} entradas marcadas`} como «pago por mi trabajo» siguen como Otro ingreso: cámbialas a la categoría de cobro de tu régimen para que cuenten.`);
   if (o.sinExplicar) puntos.push(`${o.sinExplicar === 1 ? 'Una entrada' : `${o.sinExplicar} entradas`} de Otro ingreso no dicen qué son. Ábrelas y elige «¿Qué es este dinero?»: si el SAT ve depósitos que no declaras, puede pedirte que los expliques (art. 91 LISR).`);
   if (!puntos.length) return `<div class="notice">${icon('info')}<span>Tus otros ingresos de ${y} (${money(o.total)}) están explicados y no pasan de los límites para informarlos en la anual.</span></div>`;

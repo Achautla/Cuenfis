@@ -7,6 +7,7 @@ export default {
   revision: 1, // sube cuando se corrige o se publica una versión remota
   publicaciones: {
     rmf: 'Resolución Miscelánea Fiscal para 2025',
+    lif: 'Ley de Ingresos de la Federación para 2025: retención anual de 0.50% sobre el capital',
     anexo8: 'Anexo 8 de la RMF 2025 (tarifas sin cambio desde 2023)',
     uma: 'UMA 2025 publicada por el INEGI en el DOF (vigente desde el 1 de febrero de 2025)',
     subsidio: 'Decreto del subsidio para el empleo (DOF 31-dic-2024)',
@@ -51,6 +52,10 @@ export default {
   },
 
   obligacionAnualSueldos: 400_000, // art. 98 fr. III
+
+  // Intereses (arts. 54 y 135 LISR): el banco retiene ISR provisional sobre el capital que genera intereses,
+  // con la tasa anual que fija la Ley de Ingresos de cada año. Se acredita en la anual.
+  intereses: { retencionAnual: 0.005 },
   diaLimiteMensual: 17,
 
   // Tarifa mensual art. 96 (retenciones de nómina).

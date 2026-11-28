@@ -84,6 +84,8 @@ export function abrirFormulario({ tipo = 'entrada', mov = null, preset = null } 
     else if (moduloActivo(getEstado(), 'msi')) draft.msi = undefined;
     // Solo se guardan si la categoría los pide: qué es un Otro ingreso, y alumno y nivel de una colegiatura
     for (const k of ['origen', 'alumno', 'nivel']) draft[k] = fd.has(k) && fd.get(k) !== '' ? String(fd.get(k)).trim() : undefined;
+    // ISR que retuvo el banco: solo en intereses o rendimientos
+    draft.isrRetenido = fd.has('isrRetenido') && fd.get('isrRetenido') !== '' ? Number(fd.get('isrRetenido')) : undefined;
     if (f.querySelector('[name=aj_subtotal]')) {
       const aj = {};
       for (const k of ['subtotal', 'iva', 'isrRet', 'ivaRet']) { const v = fd.get('aj_' + k); if (v !== '' && v != null) aj[k] = Number(v); }
@@ -115,6 +117,8 @@ export function abrirFormulario({ tipo = 'entrada', mov = null, preset = null } 
       h += `<label class="field"><span>¿Qué es este dinero?</span><select name="origen"><option value="">Elige una opción</option>${Object.entries(ORIGENES_LIBRE).map(([k, x]) =>
         `<option value="${k}" ${draft.origen === k ? 'selected' : ''}>${esc(x.nombre)}</option>`).join('')}</select>
         ${o ? `<span class="hint">${esc(o.texto)} Es una guía general: confírmalo con el SAT o con un contador.</span>` : '<span class="hint">Con esto sabemos si se declara, si está exento o si solo se informa en tu anual.</span>'}</label>`;
+      if (draft.origen === 'intereses') h += `<label class="field"><span>ISR que te retuvieron (opcional)</span><input name="isrRetenido" type="number" step="0.01" min="0" inputmode="decimal" value="${esc(draft.isrRetenido ?? '')}" />
+        <span class="hint">Viene en tu estado de cuenta o en la constancia. En el monto captura lo que llegó a tu cuenta.</span></label>`;
       if (draft.origen === 'actividad' && cobro) h += `<button type="button" class="btn sm" data-c="${cobro.id}" style="margin:-6px 0 14px">${icon('receipt')}Cambiar a ${esc(cobro.nombre)}</button>`;
     }
     if (cat?.id === 'colegiaturas') {
