@@ -2,6 +2,8 @@
 import { categoria, FORMAS_PAGO, PAGADORES, REGIMENES } from '../data/catalogo.js';
 import { icon } from '../ui/icons.js';
 import { esc, money, fechaLarga, pct } from '../ui/dom.js';
+import { getEstado } from '../data/store.js';
+import { persona } from '../core/compartidos.js';
 
 export function chipsFiscales(m) {
   const d = m.d, c = [];
@@ -9,6 +11,8 @@ export function chipsFiscales(m) {
   if (d.clase === 'impuestos') return '<span class="chip sat">Pago al SAT</span>';
   if (d.clase === 'ajuste') return '<span class="chip">Ajuste de saldo</span>';
   if (Number(m.msi) > 1) c.push(`<span class="chip info">${Number(m.msi)} MSI</span>`);
+  if (m.porCobrar > 0) c.push(`<span class="chip info">Compartido · te deben ${money(m.porCobrar)}</span>`);
+  if (m.liquida) c.push('<span class="chip">Pago compartido</span>');
   if (d.fiscal && d.regimen && d.regimen !== 'sueldos') c.push(m.cfdi ? '<span class="chip ok">CFDI</span>' : '<span class="chip warn">Sin CFDI</span>');
   // Resultado de validar ante el SAT (solo si se consultó ese mismo folio)
   const sat = m.cfdi && m.satEstado?.uuid && m.satEstado.uuid === String(m.uuid ?? '').toUpperCase() ? m.satEstado.estado : null;
@@ -90,6 +94,12 @@ export function detalleTexto(m) {
   if (m.formaPago) filas.push(['Forma de pago', FORMAS_PAGO[m.formaPago]]);
   if (m.pagador && m.d.regimen && m.d.regimen !== 'sueldos') filas.push(['Quién pagó', PAGADORES[m.pagador]]);
   if (m.d.regimen) filas.push(['Régimen', REGIMENES[m.d.regimen].corto]);
+  if (Array.isArray(m.compartido) && m.compartido.length) {
+    const e = getEstado();
+    filas.push(['Compartido con', m.compartido.map((x) => `${persona(e, x.persona)?.nombre ?? 'Alguien'} (${money(x.monto)})`).join(', ')],
+      ['Tu parte', money(m.monto - m.compartido.reduce((t, x) => t + (Number(x.monto) || 0), 0))]);
+  }
+  if (m.liquida) filas.push([m.tipo === 'entrada' ? 'Te pagó' : 'Le pagaste a', persona(getEstado(), m.liquida)?.nombre ?? 'Alguien']);
   if (m.uuid) filas.push(['Folio fiscal (UUID)', m.uuid]);
   if (m.uuid && m.satEstado?.uuid === String(m.uuid).toUpperCase()) filas.push(['Estado en el SAT', `${{ vigente: 'Vigente', cancelado: 'Cancelada', no_encontrado: 'No encontrada', desconocido: 'Sin respuesta clara' }[m.satEstado.estado] ?? ''} (consultado el ${fechaLarga(String(m.satEstado.en).slice(0, 10))})`]);
   if (m.contraparte) filas.push(['Cliente o proveedor', m.contraparte]);

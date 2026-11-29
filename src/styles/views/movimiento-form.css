@@ -31,3 +31,8 @@ details.more[open] summary { margin-bottom: 12px; }
 .mf-sat.sat-vigente { border-color: var(--in); }
 .mf-sat.sat-cancelado { border-color: var(--out); background: var(--out-soft); }
 .mf-sat.sat-no_encontrado { border-color: var(--warn); }
+.mf-gente { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0 12px; }
+.mf-nueva { display: inline-flex; gap: 6px; align-items: center; flex: 1; min-width: 200px; }
+.mf-nueva input { flex: 1; min-width: 0; min-height: 36px; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--line-2, var(--line)); background: var(--surface); color: var(--ink); font: inherit; font-size: 14px; }
+.mf-modo { display: flex; margin-bottom: 12px; }
+.mf-liquida { margin: 4px 0 12px; }

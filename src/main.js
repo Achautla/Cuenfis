@@ -21,6 +21,7 @@ import * as deudas from './views/deudas.js';
 import * as recurrentes from './views/recurrentes.js';
 import * as calendario from './views/calendario.js';
 import * as boveda from './views/boveda.js';
+import * as compartidos from './views/compartidos.js';
 import * as importar from './views/importar.js';
 import * as metas from './views/metas.js';
 import * as clientes from './views/clientes.js';
@@ -58,6 +59,7 @@ const RUTAS = {
   movimientos: { v: movimientos, t: 'Movimientos', i: 'list', p: 1, g: 'dinero' },
   balance: { v: balance, t: 'Balance', i: 'scale', p: 1, g: 'dinero' },
   deudas: { v: deudas, t: 'Tarjetas y deudas', i: 'credit-card', g: 'dinero' },
+  compartidos: { v: compartidos, t: 'Gastos compartidos', c: 'Compartidos', i: 'user', g: 'dinero' },
   recurrentes: { v: recurrentes, t: 'Recurrentes', i: 'clock', g: 'dinero' },
   calendario: { v: calendario, t: 'Calendario', i: 'calendar', g: 'dinero' },
   importar: { v: importar, t: 'Importar estado de cuenta', i: 'upload', g: 'dinero', oculta: true },
