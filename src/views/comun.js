@@ -4,6 +4,7 @@ import { icon } from '../ui/icons.js';
 import { esc, money, fechaLarga, pct } from '../ui/dom.js';
 import { getEstado } from '../data/store.js';
 import { persona } from '../core/compartidos.js';
+import { enMoneda } from '../core/monedas.js';
 
 export function chipsFiscales(m) {
   const d = m.d, c = [];
@@ -37,7 +38,7 @@ export function itemMovimiento(m, foto) {
     <span class="avatar" style="background:${cat.color}">${icon(cat.icono)}</span>
     <span><span class="t" style="display:block">${esc(m.nota || m.contraparte || cat.nombre)}</span>
       <span class="s">${esc(cat.nombre)} · ${esc(cta)}${dest} ${chipsFiscales(m)}</span></span>
-    <span class="a"><span class="num ${cls}">${signo}${money(m.monto)}</span>${sub}</span>
+    <span class="a"><span class="num ${cls}">${signo}${m.moneda ? enMoneda(m.montoMoneda, m.moneda) : money(m.monto)}</span>${m.moneda && !sub ? `<small>≈ ${money(m.monto)}</small>` : sub}</span>
   </button></li>`;
 }
 
@@ -89,8 +90,16 @@ export function desgloseHTML(m) {
   return '';
 }
 
+/** Saldo de una cuenta para mostrar: en su moneda y, si no es en pesos, su valor en pesos. */
+export function saldoCuentaHTML(c) {
+  if (!c.moneda || c.moneda === 'MXN') return money(c.saldo);
+  return `${enMoneda(c.saldoMoneda, c.moneda)}<small class="muted" style="display:block;font-weight:400">≈ ${money(c.saldo)}</small>`;
+}
+
 export function detalleTexto(m) {
   const filas = [];
+  if (m.moneda) filas.push(['Monto en ' + m.moneda, enMoneda(m.montoMoneda, m.moneda)], ['Tipo de cambio', `${money(m.tc)} por ${m.moneda === 'USD' ? 'dólar' : m.moneda === 'EUR' ? 'euro' : m.moneda}`], ['En pesos', money(m.monto)]);
+  if (m.monedaDestino) filas.push(['Llegó a la otra cuenta', enMoneda(m.enDestino, m.monedaDestino)]);
   if (m.formaPago) filas.push(['Forma de pago', FORMAS_PAGO[m.formaPago]]);
   if (m.pagador && m.d.regimen && m.d.regimen !== 'sueldos') filas.push(['Quién pagó', PAGADORES[m.pagador]]);
   if (m.d.regimen) filas.push(['Régimen', REGIMENES[m.d.regimen].corto]);

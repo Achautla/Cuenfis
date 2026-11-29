@@ -4,7 +4,8 @@ import './estilos.js';
 
 import { injectSprite, icon } from './ui/icons.js';
 import { $, esc } from './ui/dom.js';
-import { getEstado, suscribir, alRecalcular } from './data/store.js';
+import { getEstado, suscribir, alRecalcular, recalcular } from './data/store.js';
+import * as datosIndicadores from './data/indicadores.js';
 import { regimenesEn, facturaPorActividad } from './core/regimen.js';
 import { hoyISO } from './ui/dom.js';
 import * as inicio from './views/inicio.js';
@@ -177,6 +178,8 @@ suscribir(render);
 alRecalcular(render);
 noticias.actualizar().then(() => { if (getEstado().perfil) { pintarNav(ruta()); avisarNoticias(noticias.paraMi()).catch(() => {}); } });
 window.addEventListener('cuenfis:noticias', () => getEstado().perfil && pintarNav(ruta()));
+// Tipo de cambio del día para las cuentas en dólares o euros: si llega uno nuevo, se recalculan los saldos
+datosIndicadores.actualizar().then((cambio) => { if (cambio) recalcular(); });
 reglasRemotas.actualizar(); // trae correcciones o reglas de un año nuevo sin publicar otra versión de la app
 $('#fab').onclick = () => abrirFormulario({ tipo: 'entrada' });
 

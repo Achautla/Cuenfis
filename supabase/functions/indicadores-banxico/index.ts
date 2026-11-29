@@ -1,4 +1,4 @@
-// Indicadores de Banxico para Cuenfis: CETES a 28 días e inflación anual (INPC).
+// Indicadores de Banxico para Cuenfis: CETES a 28 días, inflación anual (INPC) y tipo de cambio FIX.
 // La llama pg_cron una vez al día con una clave interna. Sin IA: lee la API SIE y guarda los números.
 // Requiere el secreto BANXICO_TOKEN (gratuito, se pide en https://www.banxico.org.mx/SieAPIRest/service/v1/token).
 import { createClient } from 'npm:@supabase/supabase-js@2';
@@ -21,7 +21,7 @@ function iguales(a: string, b: string) {
 
 async function sie(ruta: string, token: string) {
   const r = await fetch(`${API}${ruta}`, { headers: { 'Bmx-Token': token, Accept: 'application/json' }, signal: AbortSignal.timeout(20000) });
-  if (!r.ok) throw new Error(`banxico ${r.status}`);
+  if (!r.ok) throw new Error(`banxico ${r.status} ${(await r.text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 160)}`);
   return leerRespuesta(await r.json());
 }
 
@@ -37,16 +37,22 @@ Deno.serve(async (req) => {
   const hoy = new Date().toISOString().slice(0, 10);
   const hace = new Date(Date.now() - 430 * 864e5).toISOString().slice(0, 10); // 14 meses de INPC para la inflación anual
   try {
-    const [cetes, inpc] = await Promise.all([
-      sie(`/series/${SERIES.cetes28.id}/datos/oportuno`, token),
-      sie(`/series/${SERIES.inpc.id}/datos/${hace}/${hoy}`, token),
+    // Cada consulta por separado: si una serie falla, las demás se guardan igual
+    const fallas: string[] = [];
+    const pedir = (nombre: string, ruta: string) => sie(ruta, token).catch((e) => { fallas.push(`${nombre}: ${(e as Error)?.message ?? e}`); return {}; });
+    const partes = await Promise.all([
+      pedir('cetes28', `/series/${SERIES.cetes28.id}/datos/oportuno`),
+      pedir('inpc', `/series/${SERIES.inpc.id}/datos/${hace}/${hoy}`),
+      pedir('usd_fix', `/series/${SERIES.usd_fix.id}/datos/oportuno`),
+      pedir('eur_fix', `/series/${SERIES.eur_fix.id}/datos/oportuno`),
     ]);
-    const filas = filasIndicadores({ ...cetes, ...inpc }).map((f) => ({ ...f, actualizado: new Date().toISOString() }));
+    const filas = filasIndicadores(Object.assign({}, ...partes)).map((f) => ({ ...f, actualizado: new Date().toISOString() }));
+    if (!filas.length) return json({ error: 'banxico', detalle: fallas }, 502);
     if (filas.length) {
       const { error } = await admin.from('indicadores').upsert(filas, { onConflict: 'serie' });
       if (error) return json({ error: 'guardar', detalle: error.message }, 500);
     }
-    return json({ ok: true, filas: filas.map((f) => [f.serie, f.valor, f.fecha]) });
+    return json({ ok: true, filas: filas.map((f) => [f.serie, f.valor, f.fecha]), fallas });
   } catch (e) {
     return json({ error: 'banxico', detalle: String((e as Error)?.message ?? e) }, 502);
   }

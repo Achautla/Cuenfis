@@ -1,6 +1,7 @@
 import { getFoto, getEstado, aplicar } from '../data/store.js';
 import { moduloActivo } from '../core/modulos.js';
-import { saldoAl } from '../core/deudas.js';
+import { saldoAlMoneda } from '../core/deudas.js';
+import { enMoneda, MONEDAS } from '../core/monedas.js';
 import { patrimonioMensual } from '../core/patrimonio.js';
 import { cuadrarSaldo } from '../data/acciones.js';
 import { confirmar } from '../ui/confirmar.js';
@@ -76,7 +77,7 @@ export function render(main) {
     <div class="grid-2">
       <div class="card">
         <div class="card-head"><h2>Lo que tengo</h2><span class="spacer"></span><b class="num">${money(b.tengo)}</b></div>
-        <ul class="b-list">${activos.map((c) => fila(TIPOS_CUENTA[c.tipo]?.icono ?? 'wallet', c.nombre, esc(TIPOS_CUENTA[c.tipo]?.nombre ?? ''), c.saldo, c.saldo < 0 ? 'neg' : '')).join('') || '<li class="muted">Sin cuentas.</li>'}</ul>
+        <ul class="b-list">${activos.map((c) => fila(TIPOS_CUENTA[c.tipo]?.icono ?? 'wallet', c.nombre, esc(TIPOS_CUENTA[c.tipo]?.nombre ?? '') + (c.moneda && c.moneda !== 'MXN' ? ` · ${enMoneda(c.saldoMoneda, c.moneda)} a ${money(c.tipoCambioHoy)}` : ''), c.saldo, c.saldo < 0 ? 'neg' : '')).join('') || '<li class="muted">Sin cuentas.</li>'}</ul>
       </div>
       <div class="card">
         <div class="card-head"><h2>Lo que debo</h2><span class="spacer"></span><b class="num">${money(b.debo)}</b></div>
@@ -89,6 +90,8 @@ export function render(main) {
         ${pendientes.length ? `<a class="btn sm" href="#/declaracion" style="margin-top:12px">${icon('file')}Ir a Mi declaración</a>` : ''}
       </div>
     </div>
+
+    ${divisasHTML(foto)}
 
     ${moduloActivo(getEstado(), 'cuadrar') && foto.cuentas.length ? `<form class="card" id="fCuadrar">
       <div class="card-head"><h2>${icon('scale')} Cuadrar saldo con el banco</h2></div>
@@ -122,14 +125,15 @@ export function render(main) {
     const leer = () => {
       const c = foto.cuentas.find((x) => x.id === fc.cuenta.value);
       const fecha = fc.fecha.value || foto.hoy;
-      const app = saldoAl(foto, c, fecha);
+      const app = saldoAlMoneda(foto, c, fecha); // en la moneda de la cuenta
       const real = fc.saldo.value === '' ? null : Number(fc.saldo.value);
       const dif = real == null ? null : Math.round((real - app) * 100) / 100;
       return { c, fecha, app, real, dif };
     };
     const info = () => {
       const { c, fecha, app, real, dif } = leer();
-      $('#cuadrarInfo', fc).innerHTML = `La app calcula <b class="num">${money(app)}</b>${c.esDeuda ? ' de deuda' : ''} al ${esc(fechaLarga(fecha))}.${real == null ? '' : dif === 0 ? ' Ya cuadra: no hace falta ajuste.' : ` Diferencia: <b class="num">${dif > 0 ? '+' : '−'}${money(Math.abs(dif))}</b>.`}`;
+      const f = (n) => enMoneda(n, c.moneda ?? 'MXN');
+      $('#cuadrarInfo', fc).innerHTML = `La app calcula <b class="num">${f(app)}</b>${c.esDeuda ? ' de deuda' : ''} al ${esc(fechaLarga(fecha))}.${real == null ? '' : dif === 0 ? ' Ya cuadra: no hace falta ajuste.' : ` Diferencia: <b class="num">${dif > 0 ? '+' : '−'}${f(Math.abs(dif))}</b>.`}${c.moneda && c.moneda !== 'MXN' ? ` Escribe el saldo en ${esc(MONEDAS[c.moneda].nombre.toLowerCase())}.` : ''}`;
     };
     info();
     fc.addEventListener('input', info);
@@ -139,12 +143,28 @@ export function render(main) {
       if (real == null || !Number.isFinite(real)) { toast('Escribe el saldo que muestra tu banco', icon('alert')); return; }
       if (dif === 0) { toast('Ya cuadra: no hace falta ajuste', icon('check-circle')); return; }
       const ok = await confirmar({ titulo: `¿Cuadrar ${c.nombre}?`, accion: 'Registrar ajuste', peligro: false,
-        efectos: [`Se registra un ajuste de ${dif > 0 ? '+' : '−'}${money(Math.abs(dif))} el ${fechaLarga(fecha)}.`,
-          `El saldo de ${c.nombre} quedará en ${money(real)}${c.esDeuda ? ' de deuda' : ''} a esa fecha.`,
+        efectos: [`Se registra un ajuste de ${dif > 0 ? '+' : '−'}${enMoneda(Math.abs(dif), c.moneda ?? 'MXN')} el ${fechaLarga(fecha)}.`,
+          `El saldo de ${c.nombre} quedará en ${enMoneda(real, c.moneda ?? 'MXN')}${c.esDeuda ? ' de deuda' : ''} a esa fecha.`,
           'No cuenta como gasto ni como ingreso, ni cambia tus impuestos. Puedes borrarlo desde Movimientos.'] });
       if (!ok) return;
       aplicar((s) => cuadrarSaldo(s, { cuenta: c.id, saldoReal: real, saldoApp: app, fecha, esDeuda: c.esDeuda }));
       toast('Saldo cuadrado', icon('check-circle'));
     };
   }
+}
+
+/** Cuentas en dólares o euros: cuánto te costaron, cuánto valen hoy y la ganancia o pérdida por tipo de cambio. */
+function divisasHTML(foto) {
+  const cs = foto.cuentas.filter((c) => c.moneda && c.moneda !== 'MXN' && c.cambio);
+  if (!cs.length) return '';
+  const y = foto.hoy.slice(0, 4);
+  const signo = (n) => `<b class="num ${n > 0 ? 'pos' : n < 0 ? 'neg' : ''}">${n > 0 ? '+' : n < 0 ? '−' : ''}${money(Math.abs(n))}</b>`;
+  return `<div class="card">
+    <div class="card-head"><h2>${icon('swap')} Cuentas en otra moneda</h2></div>
+    <div class="table-wrap"><table><thead><tr><th>Cuenta</th><th class="n">Saldo</th><th class="n">Te costó</th><th class="n">Vale hoy</th><th class="n">Por tipo de cambio</th><th class="n">Realizada en ${y}</th></tr></thead><tbody>
+      ${cs.map((c) => `<tr><td>${esc(c.nombre)}</td><td class="n num">${enMoneda(c.saldoMoneda, c.moneda)}</td><td class="n num">${money(c.cambio.costo)}</td><td class="n num">${money(c.cambio.valorHoy)}</td><td class="n">${signo(c.cambio.noRealizada)}</td><td class="n">${signo(c.cambio.realizadaAnio)}</td></tr>`).join('')}
+    </tbody></table></div>
+    <p class="small muted">«Vale hoy» usa el tipo de cambio FIX más reciente de Banxico. «Por tipo de cambio» es lo que ganarías o perderías si cambiaras hoy todo a pesos; «Realizada» es lo que ya ganaste o perdiste al gastar o cambiar en ${y}, con el costo promedio de tus dólares.</p>
+    <div class="notice">${icon('info')}<span>La ganancia por tipo de cambio de una persona física puede ser ingreso acumulable en la anual. Por ahora Cuenfis solo te la informa y no la suma a tus impuestos: revísala con un contador.</span></div>
+  </div>`;
 }

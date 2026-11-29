@@ -1,4 +1,5 @@
 // Tarjetas de crédito y préstamos: corte, pago para no generar intereses, pago mínimo e interés estimado.
+import { enCuenta } from './motor.js';
 import { r2 } from './fiscal.js';
 import { moduloActivo } from './modulos.js';
 
@@ -12,15 +13,20 @@ const fechaDia = (y, m, d) => { while (m < 1) { m += 12; y -= 1; } while (m > 12
 const masDias = (iso, n) => new Date(Date.parse(iso + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
 
 /** Deuda (o saldo) de una cuenta al cierre de `fecha`, con la misma regla de signos del motor. */
-export function saldoAl(foto, cuenta, fecha) {
+/** Saldo de la cuenta en su propia moneda al cierre de `fecha`. */
+export function saldoAlMoneda(foto, cuenta, fecha) {
   const k = cuenta.esDeuda ? -1 : 1;
   let s = Number(cuenta.saldoInicial) || 0;
   for (const m of foto.movs) {
     if (m.fecha > fecha) break;
-    if (m.cuenta === cuenta.id) s += (m.tipo === 'entrada' ? 1 : -1) * k * m.monto;
-    if (m.tipo === 'transferencia' && m.cuentaDestino === cuenta.id) s += k * m.monto;
+    s += k * enCuenta(m, cuenta.id);
   }
   return r2(s);
+}
+export function saldoAl(foto, cuenta, fecha) {
+  const s = saldoAlMoneda(foto, cuenta, fecha);
+  // Cuenta en otra moneda: se valúa en pesos con el tipo de cambio de hoy (no hay histórico diario)
+  return cuenta.moneda && cuenta.moneda !== 'MXN' ? r2(s * (cuenta.tipoCambioHoy || 0)) : s;
 }
 
 /** Número de cortes de la tarjeta desde el primero que incluye `fecha` hasta `corte` (inclusive). */

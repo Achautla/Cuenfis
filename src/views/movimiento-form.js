@@ -19,6 +19,7 @@ import { leerXmlCfdi, movimientoDeCfdi } from '../core/xml-cfdi.js';
 import { leerTicket } from '../core/ticket.js';
 import { leerQrCfdi } from '../ia/cfdi.js';
 import { datosCfdi, datosParaValidar, soyReceptor, TEXTO_SAT, explicacionSat } from '../core/cfdi-sat.js';
+import { monedaDe, tipoReferencia, enMoneda, MONEDAS } from '../core/monedas.js';
 import { personas as listaPersonas, persona as personaDe, partesIguales, agregarPersona } from '../core/compartidos.js';
 
 const MESES_MSI = [3, 6, 9, 10, 12, 13, 18, 24];
@@ -70,6 +71,7 @@ export function abrirFormulario({ tipo = 'entrada', mov = null, preset = null, t
         <label class="field"><span>Fecha</span><input name="fecha" type="date" required value="${esc(draft.fecha)}" /></label>
         <label class="field"><span id="lblCuenta">Cuenta</span><select name="cuenta">${estado.cuentas.map((c) => `<option value="${esc(c.id)}">${esc(c.nombre)}</option>`).join('')}</select></label>
       </div>
+      <div id="zonaMoneda"></div>
       <div id="zonaCat"></div>
       <div id="zonaExtra"></div>
       ${mov ? '' : `<label class="field" id="zonaRep"><span>Repetir</span><select name="repetir"><option value="">Solo esta vez</option><option value="mensual">Cada mes, el mismo día</option><option value="quincenal">Cada quincena (15 y fin de mes)</option><option value="semanal">Cada semana</option><option value="anual">Cada año, la misma fecha</option></select>
@@ -91,6 +93,10 @@ export function abrirFormulario({ tipo = 'entrada', mov = null, preset = null, t
     draft.cuenta = fd.get('cuenta');
     repetir = fd.get('repetir') ?? '';
     for (const k of ['cuentaDestino', 'formaPago', 'contraparte', 'nota', 'uuid']) if (fd.has(k)) draft[k] = fd.get(k);
+    // Cuentas en otra moneda: tipo de cambio del movimiento y, en un cambio de divisas, lo que llegó a la otra cuenta
+    const num = (k) => { const v = Number(String(fd.get(k) ?? '').replace(',', '.')); return v > 0 ? Math.round(v * 10000) / 10000 : undefined; };
+    draft.tipoCambio = fd.has('tipoCambio') ? num('tipoCambio') : undefined;
+    draft.montoDestino = fd.has('montoDestino') ? num('montoDestino') : undefined;
     if (fd.has('tasaIva')) { const v = fd.get('tasaIva'); draft.tasaIva = v === 'exento' ? 'exento' : Number(v); }
     draft.cfdi = fd.has('cfdi') ? true : (f.querySelector('[name=cfdi]') ? false : draft.cfdi);
     for (const k of ['sueldoBruto', 'isrRetenidoNomina']) if (fd.has(k)) draft[k] = fd.get(k) === '' ? undefined : Number(fd.get(k));
@@ -130,6 +136,35 @@ export function abrirFormulario({ tipo = 'entrada', mov = null, preset = null, t
     z.innerHTML = `<p class="field-label">Categoría</p>${sug}<div class="catgrid" role="radiogroup" aria-label="Categoría">${cats.map((c) =>
       `<button type="button" role="radio" aria-checked="${c.id === draft.categoria}" data-c="${c.id}"><span class="avatar" style="background:${c.color}">${icon(c.icono)}</span><span>${esc(c.nombre)}</span></button>`).join('')}</div>`;
   };
+
+  const pintarMoneda = () => {
+    const z = $('#zonaMoneda', d);
+    const cs = getEstado().cuentas;
+    const cta = cs.find((c) => c.id === draft.cuenta);
+    const mo = monedaDe(cta);
+    if (draft.tipo === 'transferencia' && !draft.cuentaDestino) draft.cuentaDestino = f.querySelector('[name=cuentaDestino]')?.value || undefined;
+    const dest = draft.tipo === 'transferencia' ? cs.find((c) => c.id === draft.cuentaDestino) : null;
+    const md = dest ? monedaDe(dest) : mo;
+    let h = '';
+    if (mo !== 'MXN') {
+      const sugerido = draft.tipoCambio ?? (tipoReferencia(cta) || '');
+      h += `<label class="field"><span>Tipo de cambio (pesos por ${mo === 'USD' ? 'dólar' : mo === 'EUR' ? 'euro' : mo})</span><input name="tipoCambio" inputmode="decimal" pattern="[0-9]+([.,][0-9]+)?" value="${esc(sugerido)}" required />
+        <span class="hint" id="hintTc">${textoTc()}</span></label>`;
+    }
+    if (dest && md !== mo) {
+      h += `<label class="field"><span>Lo que llegó a ${esc(dest.nombre)} (${md})</span><input name="montoDestino" inputmode="decimal" pattern="[0-9]+([.,][0-9]+)?" value="${esc(draft.montoDestino ?? '')}" placeholder="Si lo dejas vacío, se calcula con el tipo de cambio" />
+        <span class="hint">Escribe lo que de verdad te dio el banco: así sabemos a cuánto compraste o vendiste.</span></label>`;
+    }
+    z.innerHTML = h;
+    const sim = $('.amount-wrap > span', d);
+    if (sim) sim.textContent = MONEDAS[mo]?.simbolo ?? '$';
+  };
+  function textoTc() {
+    const cta = getEstado().cuentas.find((c) => c.id === draft.cuenta);
+    const tc = Number(draft.tipoCambio) || tipoReferencia(cta);
+    const pesos = draft.monto > 0 && tc > 0 ? ` Son ${money(draft.monto * tc)}.` : '';
+    return `Escribe el que te aplicó tu banco.${pesos} En cobros de tu actividad, el SAT pide el FIX publicado en el DOF el día anterior.`;
+  }
 
   const pintarExtra = () => {
     const z = $('#zonaExtra', d);
@@ -200,7 +235,9 @@ export function abrirFormulario({ tipo = 'entrada', mov = null, preset = null, t
 
   const pintarPreview = () => {
     const p = $('#preview', d);
-    $('#lblMonto', d).textContent = draft.tipo === 'entrada' ? 'Monto que llegó a tu cuenta' : draft.tipo === 'salida' ? 'Monto que pagaste' : 'Monto que moviste';
+    const mo = monedaDe(getEstado().cuentas.find((c) => c.id === draft.cuenta));
+    $('#lblMonto', d).textContent = (draft.tipo === 'entrada' ? 'Monto que llegó a tu cuenta' : draft.tipo === 'salida' ? 'Monto que pagaste' : 'Monto que moviste') + (mo !== 'MXN' ? ` (en ${mo})` : '');
+    const ht = $('#hintTc', d); if (ht) ht.textContent = textoTc();
     $('#lblCuenta', d).textContent = draft.tipo === 'transferencia' ? 'Cuenta origen' : 'Cuenta';
     if (!(draft.monto > 0) || draft.tipo === 'transferencia') { p.innerHTML = ''; return; }
     const e = getEstado();
@@ -214,7 +251,7 @@ export function abrirFormulario({ tipo = 'entrada', mov = null, preset = null, t
     p.innerHTML = `${des ? `<p class="field-label">Así queda</p>${des}` : ''}${avisos}${negHTML}`;
   };
 
-  const todo = () => { pintarCategorias(); pintarExtra(); pintarPreview(); };
+  const todo = () => { pintarCategorias(); pintarExtra(); pintarMoneda(); pintarPreview(); };
   const aplicarSugerencia = () => {
     if (draft.tipo === 'transferencia') return false;
     const s = sugerenciaDe(getEstado(), draft);
@@ -397,6 +434,7 @@ export function abrirFormulario({ tipo = 'entrada', mov = null, preset = null, t
     const n = ev.target.name; leer();
     if (n === 'fecha') { pintarCategorias(); pintarExtra(); }
     if (n === 'cfdi' || n === 'cuenta') pintarExtra();
+    if (n === 'cuenta' || n === 'cuentaDestino') pintarMoneda();
     const hc = $('#compHint', d); if (hc) hc.innerHTML = textoCompartido();
     confirmarNegativo = false; pintarPreview();
   });
