@@ -1,16 +1,6 @@
 // Tipografías incluidas en la app (sin pedirlas a Google): funcionan sin conexión y no comparten tu IP con terceros
 import { vigilarTablas } from './ui/tablas.js';
-import '@fontsource/inter/latin-400.css';
-import '@fontsource/inter/latin-500.css';
-import '@fontsource/inter/latin-600.css';
-import '@fontsource/inter/latin-700.css';
-import '@fontsource/inter-tight/latin-500.css';
-import '@fontsource/inter-tight/latin-600.css';
-import '@fontsource/inter-tight/latin-700.css';
-import './styles/tokens.css';
-import './styles/base.css';
-import './styles/layout.css';
-import './styles/components.css';
+import './estilos.js';
 
 import { injectSprite, icon } from './ui/icons.js';
 import { $, esc } from './ui/dom.js';
@@ -243,6 +233,9 @@ nube.alCambiar((s) => { const id = s.usuario?.id ?? null; if (id !== ultimoUsuar
 arrancarSync();
 render();
 entrada($('#main'));
+// Primera pantalla lista: se quita la precarga
+document.documentElement.classList.add('lista');
+setTimeout(() => document.getElementById('precarga')?.remove(), 400);
 vigilarTablas($('#main'));
 huella.iniciar();
 // Widgets y atajos de Android

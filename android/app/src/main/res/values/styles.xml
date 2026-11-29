@@ -19,7 +19,14 @@
     </style>
 
 
+    <!-- Pantalla de inicio: en Android 12+ el sistema dibuja el icono sobre windowSplashScreenBackground.
+         Sin estos valores salía el icono sobre fondo blanco y luego un destello antes de la app. -->
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
-        <item name="android:background">@drawable/splash</item>
+        <item name="windowSplashScreenBackground">@color/barra</item>
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher_foreground</item>
+        <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
+        <item name="android:windowBackground">@drawable/splash</item>
+        <item name="android:statusBarColor">@color/barra</item>
+        <item name="android:navigationBarColor">@color/barra</item>
     </style>
 </resources>
