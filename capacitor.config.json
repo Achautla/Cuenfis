@@ -18,5 +18,6 @@
     "SystemBars": {
       "insetsHandling": "disable"
     }
-  }
+  },
+  "backgroundColor": "#0a2540"
 }
