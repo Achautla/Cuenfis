@@ -5,6 +5,7 @@ import { categoria, TIPOS_CUENTA, REGIMENES, ORIGENES_LIBRE } from '../data/cata
 import { desglosar } from './desglose.js';
 import { params, r2, tasaResicoMensual, isrTarifa, umaAnual, estimarBrutoDesdeNeto } from './fiscal.js';
 import { vigente, vigenteEnRango, regimenesEnRango } from './regimen.js';
+import { partesDeOtros, fraccionPropia } from './compartidos.js';
 
 export const ym = (fecha) => fecha.slice(0, 7);
 export function rangoMes(clave) {
@@ -125,12 +126,16 @@ export function calcular(estado, hoy) {
         m.ivaPend = 0; m.delSat = 0; m.retenido = 0; m.propio = 0; // un ajuste de saldo no es dinero tuyo nuevo
       } else {
         m.ivaPend = 0; m.delSat = 0; m.retenido = d.regimen === 'sueldos' ? d.isrRet : 0;
-        m.propio = m.monto; // sueldo neto, otros ingresos, o régimen aún sin cálculo
+        // sueldo neto, otros ingresos, o régimen aún sin cálculo. Si es alguien pagándote su parte de un gasto
+        // compartido, no es dinero tuyo nuevo: ese gasto ya solo contaba tu parte.
+        m.propio = m.liquida ? 0 : m.monto;
       }
       m.gastoReal = 0;
     } else if (m.tipo === 'salida') {
       m.propio = 0; m.delSat = 0;
-      m.gastoReal = d.neutral ? 0 : r2(m.monto - d.ivaAcreditable);
+      // Gasto compartido: solo tu parte es gasto tuyo; lo demás te lo deben
+      m.porCobrar = partesDeOtros(m);
+      m.gastoReal = d.neutral ? 0 : r2((m.monto - d.ivaAcreditable) * fraccionPropia(m));
     } else { m.propio = 0; m.gastoReal = 0; m.delSat = 0; }
   }
 

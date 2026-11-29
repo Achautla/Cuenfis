@@ -19,6 +19,7 @@ import { leerXmlCfdi, movimientoDeCfdi } from '../core/xml-cfdi.js';
 import { leerTicket } from '../core/ticket.js';
 import { leerQrCfdi } from '../ia/cfdi.js';
 import { datosCfdi, datosParaValidar, soyReceptor, TEXTO_SAT, explicacionSat } from '../core/cfdi-sat.js';
+import { personas as listaPersonas, persona as personaDe, partesIguales, agregarPersona } from '../core/compartidos.js';
 
 const MESES_MSI = [3, 6, 9, 10, 12, 13, 18, 24];
 import '../styles/views/movimiento-form.css';
@@ -44,6 +45,10 @@ export function abrirFormulario({ tipo = 'entrada', mov = null, preset = null, t
     id: nuevoId(), tipo, fecha: hoyISO(), monto: '', cuenta: estado.cuentas.find((c) => c.tipo === 'debito')?.id ?? estado.cuentas[0]?.id,
     formaPago: formaDeCuenta(estado.cuentas.find((c) => c.tipo === 'debito') ?? estado.cuentas[0], tipo), pagador: 'pf', tasaIva: perfil?.frontera ? 0.08 : 0.16, cfdi: false, ...(preset ?? {}),
   };
+  // Desde Gastos compartidos: "Gasto compartido" con alguien ya elegido
+  if (draft.compartir) { draft.compartido = draft.compartir.map((persona) => ({ persona, monto: 0 })); delete draft.compartir; }
+  // Partes iguales salvo que lo guardado tenga montos distintos
+  let compModo = draft.compartido?.length && new Set(draft.compartido.map((x) => x.monto)).size > 1 ? 'montos' : 'igual';
   let repetir = '';
   let confirmarNegativo = false;
   let fotoLeida = null; // foto del ticket leído: se guarda junto con el movimiento
@@ -96,6 +101,14 @@ export function abrirFormulario({ tipo = 'entrada', mov = null, preset = null, t
     for (const k of ['origen', 'alumno', 'nivel']) draft[k] = fd.has(k) && fd.get(k) !== '' ? String(fd.get(k)).trim() : undefined;
     // ISR que retuvo el banco: solo en intereses o rendimientos
     draft.isrRetenido = fd.has('isrRetenido') && fd.get('isrRetenido') !== '' ? Number(fd.get('isrRetenido')) : undefined;
+    // Gasto compartido: lo que le toca a cada persona (solo en salidas)
+    if (f.querySelector('#mfComp')) {
+      const sel = fd.getAll('comp');
+      compModo = fd.get('compModo') === 'montos' ? 'montos' : 'igual';
+      const iguales = partesIguales(draft.monto, sel.length);
+      draft.compartido = sel.length ? sel.map((persona, i) => ({ persona,
+        monto: compModo === 'montos' ? Math.round((Number(fd.get(`compMonto_${persona}`)) || 0) * 100) / 100 : (iguales[i] ?? 0) })) : undefined;
+    } else if (draft.tipo !== 'salida') draft.compartido = undefined;
     if (f.querySelector('[name=aj_subtotal]')) {
       const aj = {};
       for (const k of ['subtotal', 'iva', 'isrRet', 'ivaRet']) { const v = fd.get('aj_' + k); if (v !== '' && v != null) aj[k] = Number(v); }
@@ -171,6 +184,10 @@ export function abrirFormulario({ tipo = 'entrada', mov = null, preset = null, t
       }
       h += `<div class="cols-2"><label class="field"><span>${draft.tipo === 'entrada' ? 'Cliente o quién te pagó' : 'Proveedor o comercio'} (opcional)</span><input name="contraparte" maxlength="80" value="${esc(draft.contraparte ?? '')}" /></label>
         <label class="field"><span>Nota (opcional)</span><input name="nota" maxlength="80" value="${esc(draft.nota ?? '')}" /></label></div>`;
+      if (draft.liquida) {
+        const per = personaDe(getEstado(), draft.liquida);
+        h += `<p class="notice mf-liquida">${icon('user')}<span>${draft.tipo === 'entrada' ? 'Pago de' : 'Pago a'} <b>${esc(per?.nombre ?? 'una persona')}</b> en tus gastos compartidos.</span></p>`;
+      } else if (draft.tipo === 'salida' && !['impuestos', 'ajuste'].includes(cat?.clase)) h += bloqueCompartido();
       if (esIngresoFiscal) {
         const aj = draft.ajuste ?? {};
         h += `<details class="more" ${draft.ajuste ? 'open' : ''}><summary>Mi factura dice otra cosa</summary><p class="hint" style="margin-bottom:10px">Escribe solo lo que cambie. Lo demás se calcula.</p>
@@ -268,6 +285,27 @@ export function abrirFormulario({ tipo = 'entrada', mov = null, preset = null, t
   });
 
   // Validar el CFDI ante el SAT (vigente, cancelado o no encontrado)
+  function bloqueCompartido() {
+    const gente = listaPersonas(getEstado());
+    const sel = new Map((draft.compartido ?? []).map((x) => [x.persona, x.monto]));
+    return `<details class="more" id="mfComp" ${sel.size ? 'open' : ''}><summary>Lo compartí con alguien</summary>
+      <p class="hint">Solo tu parte cuenta como gasto tuyo. Lo demás queda en «Gastos compartidos» como lo que te deben.</p>
+      <div class="mf-gente">${gente.map((p) => `<label class="chip-check"><input type="checkbox" name="comp" value="${esc(p.id)}" ${sel.has(p.id) ? 'checked' : ''} /><span>${esc(p.nombre)}</span></label>`).join('')}
+        <span class="mf-nueva"><input name="compNueva" maxlength="40" placeholder="${gente.length ? 'Otra persona' : 'Nombre de la persona'}" aria-label="Agregar persona" autocomplete="off" /><button type="button" class="btn sm" data-comp-nueva>${icon('plus')}Agregar</button></span></div>
+      ${sel.size ? `<div class="seg mf-modo" role="radiogroup" aria-label="Cómo se divide">
+          <label><input type="radio" name="compModo" value="igual" ${compModo === 'igual' ? 'checked' : ''} /> <span>Partes iguales</span></label>
+          <label><input type="radio" name="compModo" value="montos" ${compModo === 'montos' ? 'checked' : ''} /> <span>Cada quien un monto</span></label></div>
+        ${compModo === 'montos' ? `<div class="cols-2">${[...sel].map(([id, monto]) => `<label class="field"><span>Parte de ${esc(personaDe(getEstado(), id)?.nombre ?? '')}</span><input name="compMonto_${esc(id)}" type="number" step="0.01" min="0" inputmode="decimal" value="${monto > 0 ? esc(monto) : ''}" /></label>`).join('')}</div>` : ''}
+        <p class="hint" id="compHint">${textoCompartido()}</p>` : ''}
+    </details>`;
+  }
+  function textoCompartido() {
+    const otros = (draft.compartido ?? []).reduce((s, x) => s + (Number(x.monto) || 0), 0);
+    if (!(draft.monto > 0)) return 'Escribe el monto para ver cuánto le toca a cada quien.';
+    if (otros > draft.monto + 0.001) return `<span class="neg">Las partes suman ${money(otros)}, más que el gasto.</span>`;
+    return `Tu parte: <b>${money(draft.monto - otros)}</b> · Te deben: <b>${money(otros)}</b>${compModo === 'igual' && draft.compartido?.length ? ` (${money(draft.compartido[0].monto)} cada quien)` : ''}`;
+  }
+
   function bloqueSat() {
     const r = draft.satEstado?.uuid === String(draft.uuid).trim().toUpperCase() ? draft.satEstado : null;
     const pre = datosParaValidar(draft, perfil);
@@ -311,9 +349,21 @@ export function abrirFormulario({ tipo = 'entrada', mov = null, preset = null, t
     const t = ev.target.closest('[data-t]'); if (t) { leer(); draft.tipo = t.dataset.t; $$('#fTipo button', d).forEach((b) => b.setAttribute('aria-pressed', b === t)); todo(); return; }
     const c = ev.target.closest('[data-c]'); if (c) { leer(); catManual = true; sugerida = null; draft.categoria = c.dataset.c; const hs = $('.mf-sug', d); if (hs) hs.hidden = true; $$('.catgrid [data-c]', d).forEach((b) => b.setAttribute('aria-checked', b === c)); pintarExtra(); pintarPreview(); return; }
     const pg = ev.target.closest('[data-p]'); if (pg) { leer(); draft.pagador = pg.dataset.p; pintarExtra(); pintarPreview(); return; }
+    if (ev.target.closest('[data-comp-nueva]')) { agregarDesdeForm(); return; }
     if (ev.target.closest('[data-x]')) intentarCerrar();
     if (ev.target.closest('[data-del]')) borrar();
   });
+  const agregarDesdeForm = () => {
+    const inp = f.querySelector('[name=compNueva]');
+    const nombre = inp?.value.trim();
+    if (!nombre) { inp?.focus(); return; }
+    leer();
+    const id = nuevoId();
+    aplicar((s) => agregarPersona(s, { id, nombre }));
+    draft.compartido = [...(draft.compartido ?? []), { persona: id, monto: 0 }];
+    sucio = true;
+    pintarExtra(); leer(); pintarExtra();
+  };
   const borrar = async () => {
     const e = getEstado();
     const fac = (e.facturas ?? []).find((x) => x.movId === mov.id);
@@ -331,6 +381,7 @@ export function abrirFormulario({ tipo = 'entrada', mov = null, preset = null, t
     sucio = true;
     if (ev.target.name === 'formaPago') formaManual = true;
     if (ev.target.name === 'origen') { leer(); pintarExtra(); pintarPreview(); return; }
+    if (ev.target.name === 'comp' || ev.target.name === 'compModo') { leer(); pintarExtra(); leer(); pintarExtra(); return; }
     // Categoría automática: al terminar de escribir el comercio o la nota, si el usuario no eligió una
     if ((ev.target.name === 'contraparte' || ev.target.name === 'nota') && !catManual) { leer(); if (aplicarSugerencia()) { pintarCategorias(); pintarExtra(); pintarPreview(); } return; }
     // Al cambiar la cuenta, la forma de pago la sigue (efectivo, tarjeta...), salvo que el usuario la haya elegido
@@ -339,11 +390,14 @@ export function abrirFormulario({ tipo = 'entrada', mov = null, preset = null, t
       const sel = f.querySelector('[name=formaPago]'); if (sel) sel.value = draft.formaPago;
     }
   });
+  f.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && ev.target.name === 'compNueva') { ev.preventDefault(); agregarDesdeForm(); } });
   f.addEventListener('input', (ev) => {
+    if (ev.target.name === 'compNueva') return;
     sucio = true;
     const n = ev.target.name; leer();
     if (n === 'fecha') { pintarCategorias(); pintarExtra(); }
     if (n === 'cfdi' || n === 'cuenta') pintarExtra();
+    const hc = $('#compHint', d); if (hc) hc.innerHTML = textoCompartido();
     confirmarNegativo = false; pintarPreview();
   });
   f.addEventListener('submit', async (ev) => {
@@ -351,6 +405,12 @@ export function abrirFormulario({ tipo = 'entrada', mov = null, preset = null, t
     if (!(draft.monto > 0)) { $('#hintMonto', d).textContent = 'Escribe un monto mayor a cero.'; f.monto.focus(); return; }
     if (draft.tipo === 'transferencia' && !draft.cuentaDestino) { toast('Agrega otra cuenta en Ajustes para transferir'); return; }
     if (draft.tipo !== 'transferencia') delete draft.cuentaDestino; // no dejar una cuenta destino de cuando era transferencia
+    if (draft.compartido?.length) {
+      const otros = draft.compartido.reduce((s, x) => s + (Number(x.monto) || 0), 0);
+      if (otros > draft.monto + 0.001) { $('#mfComp', d)?.setAttribute('open', ''); toast('Las partes de los demás suman más que el gasto.', icon('alert')); return; }
+      draft.compartido = draft.compartido.filter((x) => Number(x.monto) > 0);
+      if (!draft.compartido.length) draft.compartido = undefined;
+    }
     const sim = calcular({ ...getEstado(), movimientos: [...getEstado().movimientos.filter((m) => m.id !== draft.id), draft] }, hoyISO());
     const c = sim.cuentas.find((x) => x.id === draft.cuenta);
     if (draft.tipo !== 'entrada' && c && !c.esDeuda && c.saldo < 0 && !confirmarNegativo) { confirmarNegativo = true; pintarPreview(); return; }
