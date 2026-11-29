@@ -7,6 +7,8 @@ export const API = 'https://www.banxico.org.mx/SieAPIRest/service/v1';
 export const SERIES = {
   cetes28: { id: 'SF282', titulo: 'CETES a 28 días: tasa de rendimiento en la subasta (anual)' },
   inpc: { id: 'SP1', titulo: 'Índice Nacional de Precios al Consumidor' },
+  usd_fix: { id: 'SF43718', titulo: 'Tipo de cambio FIX: pesos por dólar' },
+  eur_fix: { id: 'SF46410', titulo: 'Tipo de cambio: pesos por euro' },
 };
 
 /** "28/11/2026" → "2026-11-28" */
@@ -48,6 +50,10 @@ export function filasIndicadores(series) {
   if (cetes) filas.push({ serie: 'cetes28', valor: cetes.valor, fecha: cetes.fecha, titulo: SERIES.cetes28.titulo, fuente: 'Banco de México (SIE)' });
   const inpc = series[SERIES.inpc.id] ?? [];
   if (inpc.length) filas.push({ serie: 'inpc', valor: inpc.at(-1).valor, fecha: inpc.at(-1).fecha, titulo: SERIES.inpc.titulo, fuente: 'INEGI vía Banco de México (SIE)' });
+  for (const k of ['usd_fix', 'eur_fix']) {
+    const x = series[SERIES[k].id]?.at(-1);
+    if (x) filas.push({ serie: k, valor: x.valor, fecha: x.fecha, titulo: SERIES[k].titulo, fuente: 'Banco de México (SIE)' });
+  }
   const inf = inflacionAnual(inpc);
   if (inf) filas.push({ serie: 'inflacion_anual', valor: inf.valor, fecha: inf.fecha, titulo: 'Inflación anual (%), INPC contra el mismo mes del año anterior', fuente: 'INEGI vía Banco de México (SIE)' });
   return filas;

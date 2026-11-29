@@ -6,6 +6,7 @@ import { desglosar } from './desglose.js';
 import { params, r2, tasaResicoMensual, isrTarifa, umaAnual, estimarBrutoDesdeNeto } from './fiscal.js';
 import { vigente, vigenteEnRango, regimenesEnRango } from './regimen.js';
 import { partesDeOtros, fraccionPropia } from './compartidos.js';
+import { monedaDe, esExtranjera, tipoDeMovimiento, montoEnDestino, tipoReferencia, valuar } from './monedas.js';
 
 export const ym = (fecha) => fecha.slice(0, 7);
 export function rangoMes(clave) {
@@ -20,6 +21,22 @@ function sigMes(clave) {
 }
 const suma = (xs, f) => r2(xs.reduce((s, x) => s + (f(x) || 0), 0));
 
+/** Cuánto movió `m` en la cuenta `id`, en la moneda de esa cuenta (+ entra, − sale). */
+export function enCuenta(m, id) {
+  const propio = m.montoMoneda ?? m.monto;
+  if (m.cuenta === id && m.tipo === 'entrada') return propio;
+  if (m.cuenta === id && (m.tipo === 'salida' || m.tipo === 'transferencia')) return -propio;
+  if (m.tipo === 'transferencia' && m.cuentaDestino === id) return m.enDestino ?? m.monto;
+  return 0;
+}
+/** Pesos por unidad que de verdad se usaron en `m` para la cuenta `id` (en un cambio de divisas, el que te dio el banco). */
+function tipoEfectivo(m, id) {
+  if (m.tipo === 'transferencia' && m.cuentaDestino === id && m.enDestino > 0) return m.monto / m.enDestino;
+  // Vender dólares a pesos: lo que te dieron en pesos entre los dólares que salieron
+  if (m.tipo === 'transferencia' && m.cuenta === id && m.monedaDestino === 'MXN' && m.montoMoneda > 0 && m.enDestino > 0) return m.enDestino / m.montoMoneda;
+  return m.tc ?? 1;
+}
+
 /**
  * @param {object} estado { perfil, cuentas, movimientos, declaraciones }
  * @param {string} hoy YYYY-MM-DD
@@ -30,9 +47,25 @@ export function calcular(estado, hoy) {
   const decls = estado.declaraciones ?? {};
   const avisos = [];
 
-  // 1. Desglose de cada movimiento
+  // 1. Desglose de cada movimiento. Los de cuentas en otra moneda se pasan a pesos con su tipo de cambio:
+  // desde aquí todo el cálculo (gastos, impuestos, reportes) es en pesos.
+  const porId = new Map(cuentas.map((c) => [c.id, c]));
   const movs = (estado.movimientos ?? [])
-    .map((m) => ({ ...m, monto: Number(m.monto) || 0, d: desglosar(m, perfil) }))
+    .map((m) => {
+      const monto = Number(m.monto) || 0;
+      const c = porId.get(m.cuenta);
+      const x = { ...m, monto };
+      if (esExtranjera(c)) {
+        x.moneda = monedaDe(c); x.montoMoneda = monto; x.tc = tipoDeMovimiento(m, c);
+        x.monto = r2(monto * x.tc);
+      }
+      if (m.tipo === 'transferencia') {
+        const dest = porId.get(m.cuentaDestino);
+        x.enDestino = montoEnDestino({ ...m, monto }, c, dest);
+        if (monedaDe(c) !== monedaDe(dest)) x.monedaDestino = monedaDe(dest);
+      }
+      return { ...x, d: desglosar(x, perfil) };
+    })
     .sort((a, b) => a.fecha.localeCompare(b.fecha) || String(a.id).localeCompare(String(b.id)));
 
   // 1b. Sueldo sin recibo cobrado por quincena o semana: el ISR se estima con lo de todo el mes.
@@ -140,19 +173,18 @@ export function calcular(estado, hoy) {
   }
 
   // 4. Saldos de cuentas
+  // En una cuenta en otra moneda el saldo se lleva en esa moneda y se valúa en pesos con el tipo de cambio de hoy.
   const saldoCuentas = cuentas.map((c) => {
     const esDeuda = !(TIPOS_CUENTA[c.tipo]?.activo ?? true);
     let s = Number(c.saldoInicial) || 0;
-    for (const m of movs) {
-      const sign = esDeuda ? -1 : 1; // en una tarjeta, una salida AUMENTA la deuda
-      if (m.tipo === 'entrada' && m.cuenta === c.id) s += sign * m.monto;
-      if (m.tipo === 'salida' && m.cuenta === c.id) s -= sign * m.monto;
-      if (m.tipo === 'transferencia') {
-        if (m.cuenta === c.id) s -= sign * m.monto;
-        if (m.cuentaDestino === c.id) s += sign * m.monto;
-      }
-    }
-    return { ...c, esDeuda, saldo: r2(s) };
+    const sign = esDeuda ? -1 : 1; // en una tarjeta, una salida AUMENTA la deuda
+    for (const m of movs) s += sign * enCuenta(m, c.id);
+    if (!esExtranjera(c)) return { ...c, esDeuda, saldo: r2(s) };
+    const tcHoy = tipoReferencia(c);
+    const flujos = movs.map((m) => ({ m, cantidad: enCuenta(m, c.id) })).filter((f) => f.cantidad)
+      .map(({ m, cantidad }) => ({ fecha: m.fecha, cantidad, tc: tipoEfectivo(m, c.id) }));
+    return { ...c, esDeuda, moneda: monedaDe(c), saldoMoneda: r2(s), tipoCambioHoy: tcHoy, saldo: r2(s * tcHoy),
+      cambio: esDeuda ? null : valuar(c.saldoInicial, Number(c.tipoCambio) || tcHoy, flujos, tcHoy, +hoy.slice(0, 4)) };
   });
 
   // 5. Balance: Tengo, Debo, Disponible real

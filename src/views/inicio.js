@@ -4,7 +4,8 @@ import { vigente, vigenteEnRango } from '../core/regimen.js';
 import { TIPOS_CUENTA } from '../data/catalogo.js';
 import { icon } from '../ui/icons.js';
 import { $, esc, money, pct, Mes, nombreMes, countTo, fechaCorta } from '../ui/dom.js';
-import { listaAgrupada } from './comun.js';
+import { listaAgrupada, saldoCuentaHTML } from './comun.js';
+import { enMoneda } from '../core/monedas.js';
 import { estadoPresupuestos } from '../core/presupuestos.js';
 import { categoria } from '../data/catalogo.js';
 import { abrirFormulario } from './movimiento-form.js';
@@ -121,8 +122,10 @@ export function render(main) {
           const ent = ms.filter((m) => m.tipo === 'entrada').reduce((s, m) => s + m.monto, 0);
           const sal = ms.filter((m) => m.tipo === 'salida').reduce((s, m) => s + m.monto, 0);
           const trf = ms.filter((m) => m.tipo === 'transferencia').reduce((s, m) => s + (m.cuentaDestino === c.id ? m.monto : -m.monto), 0);
-          return `<li><details><summary><span class="acc-ico">${icon(TIPOS_CUENTA[c.tipo]?.icono ?? 'wallet')}</span><span><b>${esc(c.nombre)}</b><span class="small muted" style="display:block">${esc(TIPOS_CUENTA[c.tipo]?.nombre ?? '')}${c.esDeuda ? ' · lo que debes' : ''}</span></span><span class="num ${c.esDeuda && c.saldo > 0 ? 'neg' : ''}">${money(c.saldo)}</span></summary>
-            <p class="formula small num">${c.esDeuda
+          return `<li><details><summary><span class="acc-ico">${icon(TIPOS_CUENTA[c.tipo]?.icono ?? 'wallet')}</span><span><b>${esc(c.nombre)}</b><span class="small muted" style="display:block">${esc(TIPOS_CUENTA[c.tipo]?.nombre ?? '')}${c.esDeuda ? ' · lo que debes' : ''}</span></span><span class="num ${c.esDeuda && c.saldo > 0 ? 'neg' : ''}">${saldoCuentaHTML(c)}</span></summary>
+            <p class="formula small num">${c.moneda && c.moneda !== 'MXN'
+              ? `${enMoneda(c.saldoMoneda, c.moneda)} × ${money(c.tipoCambioHoy)} (tipo de cambio de hoy) = ${money(c.saldo)}`
+              : c.esDeuda
               ? `Deuda inicial ${money(c.saldoInicial)} + compras ${money(sal)} − pagos y abonos ${money(ent + trf)} = ${money(c.saldo)}`
               : `Saldo inicial ${money(c.saldoInicial)} + entradas ${money(ent)} − salidas ${money(sal)} ${trf >= 0 ? '+' : '−'} transferencias ${money(Math.abs(trf))} = ${money(c.saldo)}`}</p></details></li>`;
         }).join('')}</ul>

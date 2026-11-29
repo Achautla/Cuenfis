@@ -1,5 +1,7 @@
 import { getEstado, getFoto, aplicar, reemplazar, reiniciar } from '../data/store.js';
 import { REGIMENES, TIPOS_CUENTA, CATEGORIAS, categoria } from '../data/catalogo.js';
+import { MONEDAS, tipoHoy } from '../core/monedas.js';
+import { saldoCuentaHTML } from './comun.js';
 import { confirmar } from '../ui/confirmar.js';
 import { version } from '../../package.json';
 import * as nube from '../data/nube.js';
@@ -53,20 +55,23 @@ export function render(main) {
     <div class="card">
       <div class="card-head"><h2>Cuentas</h2></div>
       <p class="small muted" style="margin-bottom:10px">En una tarjeta de crédito o préstamo, el saldo es lo que debes: una compra lo aumenta y un pago lo baja. El límite, el día de corte y la tasa se capturan en <a href="#/deudas">Tarjetas y deudas</a>.</p>
-      <div class="table-wrap"><table class="acc-table"><thead><tr><th>Nombre</th><th>Tipo</th><th class="n">Saldo inicial</th><th class="n">Saldo hoy</th><th></th></tr></thead><tbody>
+      <div class="table-wrap"><table class="acc-table"><thead><tr><th>Nombre</th><th>Tipo</th><th>Moneda</th><th class="n">Saldo inicial</th><th class="n">Saldo hoy</th><th></th></tr></thead><tbody>
       ${foto.cuentas.map((c) => { const usada = e.movimientos.some((m) => m.cuenta === c.id || m.cuentaDestino === c.id)
         || (e.recurrentes ?? []).some((r) => r.plantilla?.cuenta === c.id || r.plantilla?.cuentaDestino === c.id)
         || (e.metas ?? []).some((m) => m.cuenta === c.id); return `<tr data-cta="${esc(c.id)}">
         <td><input name="nombre" value="${esc(c.nombre)}" aria-label="Nombre" /></td>
         <td><select name="tipo" aria-label="Tipo">${Object.entries(TIPOS_CUENTA).map(([k, t]) => `<option value="${k}" ${c.tipo === k ? 'selected' : ''}>${esc(t.nombre)}</option>`).join('')}</select></td>
-        <td class="n"><input name="saldoInicial" type="number" step="0.01" value="${esc(c.saldoInicial)}" aria-label="Saldo inicial" /></td>
-        <td class="n num">${money(c.saldo)}</td>
+        <td><select name="moneda" aria-label="Moneda" ${usada ? 'disabled title="Ya tiene movimientos: no se puede cambiar la moneda"' : ''}>${Object.keys(MONEDAS).map((k) => `<option value="${k}" ${(c.moneda ?? 'MXN') === k ? 'selected' : ''}>${k}</option>`).join('')}</select></td>
+        <td class="n"><input name="saldoInicial" type="number" step="0.01" value="${esc(c.saldoInicial)}" aria-label="Saldo inicial${c.moneda && c.moneda !== 'MXN' ? ` en ${c.moneda}` : ''}" /></td>
+        <td class="n num">${saldoCuentaHTML(c)}</td>
         <td>${usada ? '' : `<button class="btn ghost icon sm" data-borrar-cta aria-label="Borrar cuenta">${icon('trash')}</button>`}</td></tr>`; }).join('')}
       </tbody></table></div>
       <form id="fCta" class="row add-row">
         <input name="nombre" required placeholder="Nombre, p. ej. Nu o BBVA" aria-label="Nombre de la nueva cuenta" />
         <select name="tipo" aria-label="Tipo">${Object.entries(TIPOS_CUENTA).map(([k, t]) => `<option value="${k}">${esc(t.nombre)}</option>`).join('')}</select>
+        <select name="moneda" aria-label="Moneda">${Object.entries(MONEDAS).map(([k, m]) => `<option value="${k}">${k} · ${esc(m.nombre)}</option>`).join('')}</select>
         <input name="saldoInicial" type="number" step="0.01" placeholder="Saldo inicial" aria-label="Saldo inicial" />
+        <input name="tipoCambio" inputmode="decimal" pattern="[0-9]+([.][0-9]+)?" placeholder="Tipo de cambio" aria-label="Tipo de cambio de referencia (pesos por unidad)" hidden />
         <button class="btn">${icon('plus')}Agregar cuenta</button>
       </form>
     </div>
@@ -197,6 +202,13 @@ export function render(main) {
         texto: `De ${money(c.saldoInicial)} a ${money(v)}. Se recalcula el saldo de hoy y tu Disponible real; tus movimientos no cambian.` });
       if (!ok) { ev.target.value = c.saldoInicial; return; }
     }
+    if (k === 'moneda') {
+      if (usada) { ev.target.value = c.moneda ?? 'MXN'; return; }
+      const tc = v === 'MXN' ? undefined : Number(c.tipoCambio) || Number(tipoHoy(v)?.valor) || undefined;
+      if (v !== 'MXN' && !tc) toast('Sin tipo de cambio de referencia todavía: el saldo en pesos se verá en cero hasta tener uno.', icon('alert'));
+      aplicar((s) => ({ ...s, cuentas: s.cuentas.map((x) => (x.id === id ? { ...x, moneda: v === 'MXN' ? undefined : v, tipoCambio: tc } : x)) }));
+      return;
+    }
     aplicar((s) => ({ ...s, cuentas: s.cuentas.map((x) => (x.id === id ? { ...x, [k]: v } : x)) }));
   }));
   main.querySelectorAll('[data-borrar-cta]').forEach((b) => (b.onclick = async () => {
@@ -205,8 +217,20 @@ export function render(main) {
     aplicar((s) => ({ ...s, cuentas: s.cuentas.filter((x) => x.id !== id) }));
     toast('Cuenta borrada', icon('trash'));
   }));
-  $('#fCta', main).onsubmit = (ev) => { ev.preventDefault(); const f = new FormData(ev.target);
-    aplicar((s) => ({ ...s, cuentas: [...s.cuentas, { id: nuevoId(), nombre: f.get('nombre').trim(), tipo: f.get('tipo'), saldoInicial: Number(f.get('saldoInicial')) || 0 }] })); toast('Cuenta agregada', icon('check-circle')); };
+  const fCta = $('#fCta', main);
+  // Cuenta en otra moneda: pide el tipo de cambio con que se valúa el saldo inicial (sugiere el FIX más reciente)
+  fCta.moneda.addEventListener('change', () => {
+    const otra = fCta.moneda.value !== 'MXN';
+    fCta.tipoCambio.hidden = !otra; fCta.tipoCambio.required = otra;
+    if (otra && !fCta.tipoCambio.value) fCta.tipoCambio.value = tipoHoy(fCta.moneda.value)?.valor ?? '';
+    fCta.saldoInicial.placeholder = otra ? `Saldo inicial en ${fCta.moneda.value}` : 'Saldo inicial';
+  });
+  fCta.onsubmit = (ev) => { ev.preventDefault(); const f = new FormData(ev.target);
+    const moneda = MONEDAS[f.get('moneda')] ? f.get('moneda') : 'MXN';
+    const tc = Number(f.get('tipoCambio'));
+    if (moneda !== 'MXN' && !(tc > 0)) { toast('Escribe el tipo de cambio: cuántos pesos vale cada unidad', icon('alert')); fCta.tipoCambio.focus(); return; }
+    aplicar((s) => ({ ...s, cuentas: [...s.cuentas, { id: nuevoId(), nombre: f.get('nombre').trim(), tipo: f.get('tipo'), saldoInicial: Number(f.get('saldoInicial')) || 0,
+      ...(moneda !== 'MXN' ? { moneda, tipoCambio: tc } : {}) }] })); toast('Cuenta agregada', icon('check-circle')); };
 
   const prefRespaldo = (cambios) => aplicar((s) => ({ ...s, preferencias: { ...(s.preferencias ?? {}), respaldo: { ...(s.preferencias?.respaldo ?? {}), ...cambios } } }));
   $('#exp', main).onclick = () => { descargar(`cuenfis-respaldo-${hoyISO()}.json`, JSON.stringify(getEstado(), null, 2), 'application/json'); prefRespaldo({ ultimo: hoyISO() }); };
