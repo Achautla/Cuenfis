@@ -1,6 +1,7 @@
 // Acciones puras sobre el estado. Devuelven un estado nuevo; la persistencia vive en store.js.
 import { calcular } from '../core/motor.js';
 import { ESQUEMA } from './migraciones.js';
+import { esExtranjera, tipoReferencia } from '../core/monedas.js';
 
 export const nuevoId = () => (globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`);
 
@@ -8,6 +9,10 @@ const ahora = () => new Date().toISOString();
 
 export function agregarMovimiento(estado, mov) {
   const m = { id: mov.id ?? nuevoId(), ...mov, historial: [{ en: ahora(), accion: 'creado' }] };
+  // En una cuenta en otra moneda, el movimiento guarda el tipo de cambio de hoy (si no trae uno).
+  // Sin esto, lo importado, los ajustes y las recurrentes se convertirían con el tipo de cambio del saldo inicial.
+  const cta = (estado.cuentas ?? []).find((c) => c.id === m.cuenta);
+  if (esExtranjera(cta) && !(Number(m.tipoCambio) > 0)) { const tc = tipoReferencia(cta); if (tc > 0) m.tipoCambio = tc; }
   return { ...estado, movimientos: [...estado.movimientos, m] };
 }
 
@@ -68,7 +73,13 @@ export function confirmarRecurrente(estado, id, fecha, monto) {
   const real = Number(monto ?? rec.plantilla.monto);
   const plantilla = { ...rec.plantilla };
   // Con otro monto, los datos fijos de la plantilla (ajuste de factura, sueldo bruto, ISR retenido) ya no aplican
-  if (Math.abs(real - Number(rec.plantilla.monto)) > 0.005) { delete plantilla.ajuste; delete plantilla.sueldoBruto; delete plantilla.isrRetenidoNomina; }
+  if (Math.abs(real - Number(rec.plantilla.monto)) > 0.005) {
+    delete plantilla.ajuste; delete plantilla.sueldoBruto; delete plantilla.isrRetenidoNomina;
+    // Un gasto compartido conserva la proporción de cada quien con el monto nuevo
+    const base = Number(rec.plantilla.monto) || 0;
+    if (Array.isArray(plantilla.compartido) && base > 0) plantilla.compartido = plantilla.compartido.map((p) => ({ ...p, monto: Math.floor(Number(p.monto) * real / base * 100) / 100 }));
+  }
+  delete plantilla.tipoCambio; delete plantilla.montoDestino; // recurrentes creadas antes de que se quitaran de la plantilla
   const conMov = agregarMovimiento(estado, { ...plantilla, id: nuevoId(), fecha, monto: real, recurrente: id });
   return { ...conMov, recurrentes: conMov.recurrentes.map((r) => (r.id === id ? { ...r, hechas: [...(r.hechas ?? []), fecha] } : r)) };
 }
@@ -169,13 +180,16 @@ export function problemaRespaldo(d) {
   if (!d || typeof d !== 'object' || Array.isArray(d)) return 'no es un respaldo de Cuenfis';
   if (!d.perfil || typeof d.perfil !== 'object') return 'le falta el perfil';
   if (!Array.isArray(d.movimientos)) return 'le faltan los movimientos';
-  for (const k of ['cuentas', 'recurrentes', 'metas', 'facturas']) {
+  for (const k of ['cuentas', 'recurrentes', 'metas', 'facturas', 'personas', 'anotaciones', 'boveda']) {
     if (d[k] != null && !Array.isArray(d[k])) return `la sección "${k}" está dañada`;
   }
   if (d.presupuestos != null && (typeof d.presupuestos !== 'object' || Array.isArray(d.presupuestos))) return 'la sección "presupuestos" está dañada';
   if (d.modulos != null && (typeof d.modulos !== 'object' || Array.isArray(d.modulos))) return 'la sección "modulos" está dañada';
   if (d.reglasCategoria != null && (!Array.isArray(d.reglasCategoria) || d.reglasCategoria.some((r) => !r || typeof r.texto !== 'string' || typeof r.categoria !== 'string'))) return 'las reglas de categoría están dañadas';
   const fecha = /^\d{4}-\d{2}-\d{2}$/;
+  for (const [i, a] of (d.anotaciones ?? []).entries()) {
+    if (!a || typeof a !== 'object' || typeof a.fecha !== 'string' || !fecha.test(a.fecha) || !Number.isFinite(Number(a.monto))) return `la anotación ${i + 1} de gastos compartidos está dañada`;
+  }
   for (const [i, m] of d.movimientos.entries()) {
     if (!m || typeof m !== 'object') return `el movimiento ${i + 1} está dañado`;
     if (!['entrada', 'salida', 'transferencia'].includes(m.tipo)) return `el movimiento ${i + 1} tiene un tipo desconocido`;

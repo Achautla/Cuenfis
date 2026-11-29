@@ -40,8 +40,11 @@ export function saldos(estado) {
   const de = (id) => filas.get(id);
   for (const m of estado?.movimientos ?? []) {
     if (m.tipo === 'salida' && Array.isArray(m.compartido)) {
+      // Igual que partesDeOtros: si las partes suman más que el gasto, se ajustan para no deber de más
+      const suma = m.compartido.reduce((t, p) => t + (Number(p.monto) > 0 ? Number(p.monto) : 0), 0);
+      const escala = suma > (Number(m.monto) || 0) && suma > 0 ? (Number(m.monto) || 0) / suma : 1;
       for (const p of m.compartido) {
-        const f = de(p.persona); const v = Number(p.monto) || 0;
+        const f = de(p.persona); const v = r2((Number(p.monto) || 0) * escala);
         if (!f || !(v > 0)) continue;
         f.saldo += v;
         f.historial.push({ fecha: m.fecha, tipo: 'gasto', monto: v, total: m.monto, texto: m.nota || m.contraparte || '', mov: m.id });
