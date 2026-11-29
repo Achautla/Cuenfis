@@ -469,7 +469,8 @@ export function abrirFormulario({ tipo = 'entrada', mov = null, preset = null, t
     else aplicar((s) => agregarMovimiento(s, limpio));
     if (!mov && fotoLeida) guardarFoto(draft.id, fotoLeida).catch(() => {});
     if (!mov && repetir) {
-      const { id, fecha, historial, uuid, ...plantilla } = limpio;
+      // El tipo de cambio y lo que llegó son de este día: cada repetición toma el del día en que la confirmas
+      const { id, fecha, historial, uuid, tipoCambio, montoDestino, ...plantilla } = limpio;
       aplicar((s) => guardarRecurrente(s, { nombre: limpio.nota || limpio.contraparte || (limpio.categoria ? categoria(limpio.categoria).nombre : 'Transferencia'),
         frecuencia: repetir, dia: +fecha.slice(8, 10), desde: fecha, hechas: [repetir === 'quincenal' ? quincenaDe(fecha) : fecha], plantilla }));
     }

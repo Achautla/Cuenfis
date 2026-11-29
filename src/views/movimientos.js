@@ -52,11 +52,13 @@ export function render(main) {
 }
 
 function csv(ms, foto) {
-  const cols = ['Fecha', 'Tipo', 'Categoría', 'Cuenta', 'Forma de pago', 'Monto', 'Subtotal', 'IVA', 'ISR retenido', 'IVA retenido', 'IVA acreditable', 'Es tuyo', 'Es del SAT', 'Gasto real', 'CFDI', 'UUID', 'Cliente/Proveedor', 'Nota'];
-  const q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const cols = ['Fecha', 'Tipo', 'Categoría', 'Cuenta', 'Forma de pago', 'Monto', 'Subtotal', 'IVA', 'ISR retenido', 'IVA retenido', 'IVA acreditable', 'Es tuyo', 'Es del SAT', 'Gasto real', 'CFDI', 'UUID', 'Cliente/Proveedor', 'Nota', 'Moneda', 'Monto en moneda', 'Tipo de cambio'];
+  // Un texto que empieza con = + @ (o - sin número) Excel lo ejecuta como fórmula: se antepone un apóstrofo
+  const q = (v) => { let t = String(v ?? ''); if (/^[=+@\t\r]|^-(?![\d.])/.test(t)) t = `'${t}`; return `"${t.replace(/"/g, '""')}"`; };
   const n = (v) => (Number(v) || 0).toFixed(2);
   const filas = [...ms].reverse().map((m) => [m.fecha, m.tipo, m.tipo === 'transferencia' ? 'Transferencia' : categoria(m.categoria).nombre,
     foto.cuentas.find((c) => c.id === m.cuenta)?.nombre, FORMAS_PAGO[m.formaPago] ?? '', n(m.monto), n(m.d.subtotal), n(m.d.iva), n(m.d.isrRet), n(m.d.ivaRet), n(m.d.ivaAcreditable),
-    n(m.propio), n(m.delSat), n(m.gastoReal), m.cfdi ? 'Sí' : 'No', m.uuid, m.contraparte, m.nota].map(q).join(','));
+    n(m.propio), n(m.delSat), n(m.gastoReal), m.cfdi ? 'Sí' : 'No', m.uuid, m.contraparte, m.nota,
+    m.moneda ?? 'MXN', m.moneda ? n(m.montoMoneda) : '', m.moneda ? m.tc : ''].map(q).join(','));
   return '﻿' + [cols.map(q).join(','), ...filas].join('\r\n');
 }

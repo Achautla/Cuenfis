@@ -3,7 +3,7 @@
 import { getEstado, getFoto, aplicar } from '../data/store.js';
 import { nuevoId } from '../data/acciones.js';
 import * as nube from '../data/nube.js';
-import { guardarArchivo, leerArchivo, borrarArchivo } from '../data/boveda-archivos.js';
+import { guardarArchivo, leerArchivo, borrarArchivo, idsArchivos } from '../data/boveda-archivos.js';
 import { TIPOS_DOC, MAX_NUBE, MAX_LOCAL, delAnio, aniosBoveda, pendientesAnio, acusesMensuales, tipoArchivo,
   agregarDocumento, cambiarDocumento, quitarDocumento } from '../core/boveda.js';
 import { institucionesConIntereses } from '../core/rendimientos.js';
@@ -17,6 +17,9 @@ const params = () => new URLSearchParams(location.hash.split('?')[1] ?? '');
 const peso = (b) => (b >= 1048576 ? `${(b / 1048576).toFixed(1).replace(/\.0$/, "")} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
 let elegido = null; // { tipo, cuenta } al tocar "Agregar" en un pendiente
 const subiendo = new Set();
+// Qué archivos están en ESTE dispositivo. `d.local` viaja con la nube a tus otros teléfonos, así que no sirve para saberlo.
+let aqui = null;
+const estaAqui = (d) => (aqui ? aqui.has(d.id) : !!d.local);
 
 function anioActual(foto, anios) {
   const a = +params().get('a');
@@ -24,9 +27,10 @@ function anioActual(foto, anios) {
 }
 
 function dondeVive(d) {
-  if (d.ruta && d.local) return `${icon('cloud')}En tu nube y en este dispositivo`;
+  if (d.ruta && estaAqui(d)) return `${icon('cloud')}En tu nube y en este dispositivo`;
   if (d.ruta) return `${icon('cloud')}En tu nube`;
-  return `${icon('smartphone')}Solo en este dispositivo`;
+  if (estaAqui(d)) return `${icon('smartphone')}Solo en este dispositivo`;
+  return `${icon('smartphone')}En otro dispositivo, sin copia en la nube`;
 }
 
 function docHTML(d, estado) {
@@ -139,6 +143,15 @@ export function render(main) {
   });
 
   subirPendientes(main);
+  // Lee qué archivos hay aquí (es una consulta rápida de llaves) y corrige las etiquetas de dónde vive cada uno
+  idsArchivos().then((ids) => {
+    if (!main.isConnected) return;
+    aqui = new Set(ids);
+    $$('.bv-doc', main).forEach((li) => {
+      const d = docs.find((x) => x.id === li.dataset.id), el = $('.bv-donde', li);
+      if (d && el) el.innerHTML = dondeVive(d) + (subiendo.has(d.id) ? ' · subiendo…' : '');
+    });
+  });
 }
 
 function tituloPara(tipo, cuenta) {
@@ -153,7 +166,7 @@ async function guardarNuevo(file, { tipo, anio, cuenta, nota }) {
   if (file.size > MAX_LOCAL) { toast(`El archivo pesa más de ${peso(MAX_LOCAL)}. Prueba con el PDF del SAT o una foto más ligera.`, icon('alert')); return; }
   const id = nuevoId();
   let local = false, ruta;
-  try { await guardarArchivo(id, file); local = true; } catch { /* sin espacio o sin IndexedDB: queda solo en la nube */ }
+  try { await guardarArchivo(id, file); local = true; aqui?.add(id); } catch { /* sin espacio o sin IndexedDB: queda solo en la nube */ }
   if (nube.getUsuario() && file.size <= MAX_NUBE) {
     toast('Guardando en tu nube…', icon('cloud'));
     try { ruta = await nube.subirDocumento(id, file, mime); } catch { /* se sube después */ }
@@ -190,7 +203,7 @@ async function abrir(d) {
     toast('Bajando de tu nube…', icon('cloud'));
     try {
       blob = await nube.bajarDocumento(d.ruta);
-      guardarArchivo(d.id, blob).then(() => { if (!d.local) aplicar((s) => cambiarDocumento(s, d.id, { local: true })); }).catch(() => {});
+      guardarArchivo(d.id, blob).then(() => { aqui?.add(d.id); }).catch(() => {});
     } catch { toast('No se pudo bajar el documento. Revisa tu conexión.', icon('alert')); return; }
   }
   if (!blob) { toast('Este archivo se guardó en otro dispositivo sin la nube. Ábrelo desde ese teléfono.', icon('smartphone')); return; }
@@ -207,6 +220,7 @@ async function borrar(d) {
     texto: `Se borra «${t}» de ${d.ruta ? 'tu nube y de ' : ''}este dispositivo. Si no tienes otra copia, la puedes volver a pedir a quien te la dio o al SAT.` });
   if (!ok) return;
   await borrarArchivo(d.id);
+  aqui?.delete(d.id);
   if (d.ruta && nube.getUsuario()) { try { await nube.borrarDocumento(d.ruta); } catch { /* se limpia la referencia de todos modos */ } }
   aplicar((s) => quitarDocumento(s, d.id));
   toast('Documento borrado', icon('trash'));
