@@ -42,7 +42,14 @@ const urlSumario = (f, ed) => {
 };
 
 async function leer(url) {
-  const r = await fetch(url, { headers: { 'User-Agent': 'cuenfis-vigilante-reglas' }, signal: AbortSignal.timeout(30000) });
+  let r;
+  try {
+    r = await fetch(url, { headers: { 'User-Agent': 'cuenfis-vigilante-reglas' }, signal: AbortSignal.timeout(30000) });
+  } catch (e) {
+    // "fetch failed" solo no dice nada: la causa real (DNS, TLS, conexión cortada) viene en e.cause
+    const c = e?.cause;
+    throw new Error([e?.message, c?.code, c?.message].filter(Boolean).join(' · '));
+  }
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
   return r.text();
 }
