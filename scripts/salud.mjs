@@ -30,7 +30,7 @@ export const FLUJOS = [
   { archivo: 'publicar.yml', nombre: 'Publicar la app', rama: 'main' },
   { archivo: 'pruebas.yml', nombre: 'Pruebas', rama: 'main' },
   { archivo: 'android.yml', nombre: 'APK Android', rama: 'main' },
-  { archivo: 'vigilar-reglas.yml', nombre: 'Vigilante del DOF', evento: 'schedule' },
+  { archivo: 'vigilar-reglas.yml', nombre: 'Vigilante del DOF', rama: 'main' },
 ];
 
 const falla = (id, titulo, detalle, que) => ({ id, nivel: 'falla', titulo, detalle, que });
