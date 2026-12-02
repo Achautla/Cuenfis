@@ -1,4 +1,7 @@
 import { defineConfig, loadEnv } from 'vite';
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
 import { AVISO_PRIVACIDAD, TERMINOS, ELIMINAR_CUENTA, VERSION_LEGAL, RESPONSABLE } from './src/legal/textos.js';
 
 // Páginas legales estáticas (sin JavaScript): son las direcciones públicas que piden Google Play
@@ -58,6 +61,27 @@ export default defineConfig(({ mode }) => {
       transformIndexHtml(html) {
         if (process.env.CSP === '0') return html;
         return html.replace('<meta charset="utf-8" />', `<meta charset="utf-8" />\n  <meta http-equiv="Content-Security-Policy" content="${csp(env)}" />\n  <meta name="referrer" content="strict-origin-when-cross-origin" />`);
+      },
+    }, {
+      // El service worker guarda íconos y archivos con «caché primero». Si su nombre de caché no cambia,
+      // el navegador nunca suelta lo viejo (así se quedó el logo anterior). Cada build pone en sw.js
+      // una huella de todo lo publicado: si algo cambió, el sw.js cambia, se instala y borra la caché vieja.
+      name: 'cuenfis-sw-version',
+      apply: 'build',
+      closeBundle() {
+        const dist = path.resolve('dist');
+        const sw = path.join(dist, 'sw.js');
+        if (!fs.existsSync(sw)) return;
+        const h = crypto.createHash('sha256');
+        const recorrer = (dir) => {
+          for (const f of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+            const p = path.join(dir, f.name);
+            if (f.isDirectory()) recorrer(p);
+            else if (p !== sw) h.update(f.name).update(fs.readFileSync(p));
+          }
+        };
+        recorrer(dist);
+        fs.writeFileSync(sw, fs.readFileSync(sw, 'utf8').replace(/const CACHE = '[^']*';/, `const CACHE = 'cuenfis-${h.digest('hex').slice(0, 12)}';`));
       },
     }],
   };
