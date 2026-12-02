@@ -36,3 +36,10 @@ details.more[open] summary { margin-bottom: 12px; }
 .mf-nueva input { flex: 1; min-width: 0; min-height: 36px; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--line-2, var(--line)); background: var(--surface); color: var(--ink); font: inherit; font-size: 14px; }
 .mf-modo { display: flex; margin-bottom: 12px; }
 .mf-liquida { margin: 4px 0 12px; }
+
+/* Subcategorías: fila de opciones compactas debajo de la categoría */
+.subcats { display: flex; flex-wrap: wrap; gap: 6px; margin: -4px 0 14px; }
+.subcats button { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); font-size: 13px; font-weight: 500; color: var(--ink-2); transition: border-color var(--t-fast), background var(--t-fast); }
+.subcats button svg.i { width: 16px; height: 16px; }
+.subcats button:hover { background: var(--surface-2); }
+.subcats button[aria-checked="true"] { border-color: var(--navy); background: var(--accent-soft); color: var(--ink); box-shadow: 0 0 0 1px var(--navy); }

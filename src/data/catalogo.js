@@ -45,11 +45,83 @@ export const CATEGORIAS = [
   { id: 'gasto_actividad', tipo: 'salida', nombre: 'Gasto de mi actividad', clase: 'actividad', icono: 'laptop', color: '#0e7490',
     tip: 'Equipo, internet, software o papelería de tu trabajo independiente. Con CFDI, su IVA baja tu pago mensual. Si pasa de $2,000, págalo con tarjeta o transferencia.' },
   { id: 'impuestos', tipo: 'salida', nombre: 'Pago al SAT', clase: 'impuestos', icono: 'landmark', color: '#0a2540', tip: 'Se genera solo al marcar una declaración como pagada.' },
+  { id: 'compras', tipo: 'salida', nombre: 'Compras', clase: 'personal', icono: 'bag', color: '#9333ea', tip: 'Ropa, calzado, electrónicos y cosas para la casa.' },
+  { id: 'cuidado', tipo: 'salida', nombre: 'Cuidado personal', clase: 'personal', icono: 'lotus', color: '#0d9488',
+    tip: 'Farmacia, estética y productos de cuidado. Las medicinas de farmacia no son deducibles: solo las que vienen en la factura del hospital.' },
+  { id: 'mascotas', tipo: 'salida', nombre: 'Mascotas', clase: 'personal', icono: 'paw', color: '#a16207', tip: 'Alimento, veterinario y accesorios.' },
   { id: 'otro_gasto', tipo: 'salida', nombre: 'Otro gasto', clase: 'personal', icono: 'more', color: '#475569', tip: 'Gasto personal.' },
   // Lo crea "Cuadrar saldo": corrige el saldo de una cuenta. No es gasto, ingreso ni impuesto, y no se elige al capturar.
   { id: 'ajuste_saldo', tipo: 'ajuste', nombre: 'Ajuste de saldo', clase: 'ajuste', icono: 'scale', color: '#64748b',
     tip: 'Corrige el saldo para que coincida con tu banco. No cuenta como gasto ni como ingreso.' },
 ];
+
+/**
+ * Subcategorías: un detalle opcional dentro de una categoría (Comida → Supermercado). Se guardan en `mov.sub`.
+ * No cambian el trato fiscal ni los presupuestos: cuentan siempre en su categoría.
+ * Por eso no hay subcategorías en las deducciones: «Farmacia» dentro de Salud haría creer que es deducible.
+ * `claves`: textos del comercio o la nota que la sugieren (ya normalizados: minúsculas y sin acentos).
+ */
+export const SUBCATEGORIAS = {
+  comida: [
+    { id: 'supermercado', nombre: 'Supermercado', icono: 'cart', claves: ['walmart', 'soriana', 'chedraui', 'bodega aurrera', 'aurrera', 'la comer', 'fresko', 'city market', 'costco', 'sams', 'heb', 'superama', 'calimax', 'ley', 'alsuper', 'smart', 'mega'] },
+    { id: 'mercado', nombre: 'Mercado y tianguis', icono: 'stall', claves: ['mercado', 'tianguis', 'central de abasto', 'verduleria', 'carniceria', 'polleria', 'fruteria'] },
+    { id: 'tiendita', nombre: 'Tiendita', icono: 'store', claves: ['oxxo', 'seven eleven', 'eleven', 'circle k', 'extra', 'abarrotes', 'tiendita', 'kiosko', 'neto', 'tiendas tres b', 'bbb'] },
+    { id: 'restaurante', nombre: 'Restaurantes', icono: 'utensils', claves: ['restaurante', 'vips', 'sanborns', 'toks', 'italianni', 'fonda', 'taqueria', 'tacos'] },
+    { id: 'cafe', nombre: 'Café y antojos', icono: 'coffee', claves: ['starbucks', 'cafe', 'cafeteria', 'punta del cielo', 'panaderia', 'el globo', 'krispy', 'dunkin'] },
+    { id: 'domicilio', nombre: 'A domicilio', icono: 'delivery', claves: ['uber eats', 'rappi', 'didi food', 'didifood', 'pedidos ya', 'pedidosya'] },
+  ],
+  transporte: [
+    { id: 'gasolina', nombre: 'Gasolina', icono: 'fuel', claves: ['pemex', 'gasolina', 'gasolinera', 'shell', 'bp', 'mobil', 'g500', 'oxxo gas', 'repsol', 'total'] },
+    { id: 'publico', nombre: 'Metro y camión', icono: 'bus', claves: ['metro', 'metrobus', 'camion', 'tren', 'suburbano', 'tarjeta movilidad', 'ado', 'primera plus', 'etn'] },
+    { id: 'taxi', nombre: 'Taxi y apps', icono: 'taxi', claves: ['uber', 'didi', 'cabify', 'taxi', 'indrive'] },
+    { id: 'casetas', nombre: 'Casetas y estacionamiento', icono: 'parking', claves: ['caseta', 'capufe', 'iave', 'pase', 'tag', 'estacionamiento', 'parquimetro'] },
+    { id: 'auto', nombre: 'Mantenimiento del auto', icono: 'wrench', claves: ['taller', 'servicio auto', 'llantas', 'refaccionaria', 'autozone', 'verificacion', 'tenencia', 'refrendo'] },
+  ],
+  vivienda: [
+    { id: 'renta', nombre: 'Renta', icono: 'key', claves: ['renta', 'arrendamiento'] },
+    { id: 'hipoteca', nombre: 'Crédito hipotecario', icono: 'landmark', claves: ['hipoteca', 'hipotecario', 'infonavit', 'fovissste'] },
+    { id: 'mantenimiento', nombre: 'Mantenimiento y reparaciones', icono: 'hammer', claves: ['mantenimiento', 'plomero', 'electricista', 'home depot', 'ferreteria', 'comex', 'cuota condominio'] },
+    { id: 'hogar', nombre: 'Muebles y hogar', icono: 'sofa', claves: ['ikea', 'muebleria', 'mueble', 'bed bath'] },
+    { id: 'predial', nombre: 'Predial', icono: 'file', claves: ['predial'] },
+  ],
+  servicios: [
+    { id: 'luz', nombre: 'Luz', icono: 'bulb', claves: ['cfe', 'luz', 'comision federal'] },
+    { id: 'agua', nombre: 'Agua', icono: 'droplet', claves: ['agua', 'sacmex', 'siapa', 'sadm', 'conagua', 'garrafon', 'bonafont', 'epura'] },
+    { id: 'gas', nombre: 'Gas', icono: 'flame', claves: ['gas natural', 'naturgy', 'gas lp', 'gas', 'zeta gas', 'gas express'] },
+    { id: 'internet', nombre: 'Internet y teléfono de casa', icono: 'wifi', claves: ['telmex', 'totalplay', 'izzi', 'megacable', 'infinitum', 'starlink'] },
+    { id: 'celular', nombre: 'Celular', icono: 'smartphone', claves: ['telcel', 'at t', 'att', 'movistar', 'bait', 'virgin mobile', 'recarga'] },
+  ],
+  ocio: [
+    { id: 'suscripciones', nombre: 'Streaming y suscripciones', icono: 'tv', claves: ['netflix', 'spotify', 'disney', 'hbo', 'max', 'prime video', 'amazon prime', 'youtube', 'apple', 'vix', 'paramount', 'crunchyroll', 'xbox', 'playstation'] },
+    { id: 'eventos', nombre: 'Cine y eventos', icono: 'ticket', claves: ['cinepolis', 'cinemex', 'ticketmaster', 'boletia', 'eticket', 'cine', 'concierto', 'teatro'] },
+    { id: 'salidas', nombre: 'Bares y salidas', icono: 'glass', claves: ['bar', 'cantina', 'antro', 'cerveceria', 'mezcaleria'] },
+    { id: 'viajes', nombre: 'Viajes', icono: 'plane', claves: ['aeromexico', 'volaris', 'viva aerobus', 'vivaaerobus', 'airbnb', 'booking', 'hotel', 'expedia', 'despegar'] },
+    { id: 'deporte', nombre: 'Deporte y gimnasio', icono: 'dumbbell', claves: ['smart fit', 'smartfit', 'sports world', 'gimnasio', 'gym', 'energy fitness', 'anytime fitness'] },
+  ],
+  compras: [
+    { id: 'ropa', nombre: 'Ropa y calzado', icono: 'shirt', claves: ['zara', 'h m', 'c a', 'pull bear', 'bershka', 'shein', 'nike', 'adidas', 'price shoes', 'andrea', 'flexi', 'suburbia'] },
+    { id: 'electronica', nombre: 'Electrónicos', icono: 'headphones', claves: ['best buy', 'apple store', 'steren', 'radioshack', 'office depot', 'officemax'] },
+    { id: 'tiendas', nombre: 'Departamentales y en línea', icono: 'package', claves: ['liverpool', 'palacio de hierro', 'sears', 'coppel', 'elektra', 'amazon', 'mercado libre', 'mercadolibre', 'temu', 'aliexpress'] },
+  ],
+  cuidado: [
+    { id: 'farmacia', nombre: 'Farmacia', icono: 'pill', claves: ['farmacia', 'farmacias', 'benavides', 'similares', 'san pablo', 'del ahorro', 'guadalajara'] },
+    { id: 'estetica', nombre: 'Estética y belleza', icono: 'scissors', claves: ['estetica', 'barberia', 'salon', 'spa', 'unas', 'sephora', 'ulta'] },
+  ],
+  mascotas: [
+    { id: 'mascota_comida', nombre: 'Alimento', icono: 'bowl', claves: ['petco', '+kota', 'kota', 'croquetas', 'maskota'] },
+    { id: 'veterinario', nombre: 'Veterinario', icono: 'paw', claves: ['veterinaria', 'veterinario', 'vet'] },
+  ],
+};
+
+/** Subcategorías de una categoría ([] si no tiene). */
+export const subcategorias = (catId) => SUBCATEGORIAS[catId] ?? [];
+/** Una subcategoría de esa categoría, o null si no le corresponde. */
+export const subcategoria = (catId, subId) => (subId ? subcategorias(catId).find((x) => x.id === subId) ?? null : null);
+/** Nombre e ícono para mostrar un movimiento: la subcategoría si la tiene, si no su categoría. */
+export function etiquetaCategoria(catId, subId) {
+  const c = categoria(catId), x = subcategoria(catId, subId);
+  return x ? { ...c, nombre: `${c.nombre} · ${x.nombre}`, corto: x.nombre, icono: x.icono } : { ...c, corto: c.nombre };
+}
 
 /**
  * "¿Qué es este dinero?" para un Otro ingreso. trato:

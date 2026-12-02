@@ -1,5 +1,5 @@
 import { getFoto } from '../data/store.js';
-import { CATEGORIAS, categoria, FORMAS_PAGO } from '../data/catalogo.js';
+import { CATEGORIAS, categoria, etiquetaCategoria, FORMAS_PAGO } from '../data/catalogo.js';
 import { periodo } from '../core/motor.js';
 import { icon } from '../ui/icons.js';
 import { $, esc, money, descargar } from '../ui/dom.js';
@@ -16,7 +16,7 @@ export function render(main) {
   const per = periodo(foto, a, b);
   const usadas = [...new Set(foto.movs.map((m) => m.categoria).filter(Boolean))];
   const filtrar = () => per.movs.filter((m) => (!tipo || m.tipo === tipo) && (!cat || m.categoria === cat) &&
-    (!q || `${m.nota ?? ''} ${m.contraparte ?? ''} ${categoria(m.categoria).nombre}`.toLowerCase().includes(q.toLowerCase()))).reverse();
+    (!q || `${m.nota ?? ''} ${m.contraparte ?? ''} ${etiquetaCategoria(m.categoria, m.sub).nombre}`.toLowerCase().includes(q.toLowerCase()))).reverse();
   let ms = filtrar();
 
   const extra = `<label class="field"><span>Tipo</span><select data-loc="tipo"><option value="">Todos</option><option value="entrada" ${tipo === 'entrada' ? 'selected' : ''}>Entradas</option><option value="salida" ${tipo === 'salida' ? 'selected' : ''}>Salidas</option><option value="transferencia" ${tipo === 'transferencia' ? 'selected' : ''}>Transferencias</option></select></label>
@@ -52,11 +52,11 @@ export function render(main) {
 }
 
 function csv(ms, foto) {
-  const cols = ['Fecha', 'Tipo', 'Categoría', 'Cuenta', 'Forma de pago', 'Monto', 'Subtotal', 'IVA', 'ISR retenido', 'IVA retenido', 'IVA acreditable', 'Es tuyo', 'Es del SAT', 'Gasto real', 'CFDI', 'UUID', 'Cliente/Proveedor', 'Nota', 'Moneda', 'Monto en moneda', 'Tipo de cambio'];
+  const cols = ['Fecha', 'Tipo', 'Categoría', 'Subcategoría', 'Cuenta', 'Forma de pago', 'Monto', 'Subtotal', 'IVA', 'ISR retenido', 'IVA retenido', 'IVA acreditable', 'Es tuyo', 'Es del SAT', 'Gasto real', 'CFDI', 'UUID', 'Cliente/Proveedor', 'Nota', 'Moneda', 'Monto en moneda', 'Tipo de cambio'];
   // Un texto que empieza con = + @ (o - sin número) Excel lo ejecuta como fórmula: se antepone un apóstrofo
   const q = (v) => { let t = String(v ?? ''); if (/^[=+@\t\r]|^-(?![\d.])/.test(t)) t = `'${t}`; return `"${t.replace(/"/g, '""')}"`; };
   const n = (v) => (Number(v) || 0).toFixed(2);
-  const filas = [...ms].reverse().map((m) => [m.fecha, m.tipo, m.tipo === 'transferencia' ? 'Transferencia' : categoria(m.categoria).nombre,
+  const filas = [...ms].reverse().map((m) => [m.fecha, m.tipo, m.tipo === 'transferencia' ? 'Transferencia' : categoria(m.categoria).nombre, m.sub ? etiquetaCategoria(m.categoria, m.sub).corto : '',
     foto.cuentas.find((c) => c.id === m.cuenta)?.nombre, FORMAS_PAGO[m.formaPago] ?? '', n(m.monto), n(m.d.subtotal), n(m.d.iva), n(m.d.isrRet), n(m.d.ivaRet), n(m.d.ivaAcreditable),
     n(m.propio), n(m.delSat), n(m.gastoReal), m.cfdi ? 'Sí' : 'No', m.uuid, m.contraparte, m.nota,
     m.moneda ?? 'MXN', m.moneda ? n(m.montoMoneda) : '', m.moneda ? m.tc : ''].map(q).join(','));

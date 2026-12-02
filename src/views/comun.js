@@ -1,5 +1,5 @@
 // Piezas de interfaz que comparten varias pantallas.
-import { categoria, FORMAS_PAGO, PAGADORES, REGIMENES } from '../data/catalogo.js';
+import { categoria, etiquetaCategoria, FORMAS_PAGO, PAGADORES, REGIMENES } from '../data/catalogo.js';
 import { icon } from '../ui/icons.js';
 import { esc, money, fechaLarga, pct } from '../ui/dom.js';
 import { getEstado } from '../data/store.js';
@@ -28,7 +28,7 @@ export function chipsFiscales(m) {
 }
 
 export function itemMovimiento(m, foto) {
-  const cat = m.tipo === 'transferencia' ? { nombre: 'Transferencia', icono: 'swap', color: '#475569' } : categoria(m.categoria);
+  const cat = m.tipo === 'transferencia' ? { nombre: 'Transferencia', icono: 'swap', color: '#475569' } : etiquetaCategoria(m.categoria, m.sub);
   const cta = foto.cuentas.find((c) => c.id === m.cuenta)?.nombre ?? '';
   const dest = m.tipo === 'transferencia' ? ` → ${esc(foto.cuentas.find((c) => c.id === m.cuentaDestino)?.nombre ?? '')}` : '';
   const signo = m.tipo === 'entrada' ? '+' : m.tipo === 'salida' ? '−' : '';
