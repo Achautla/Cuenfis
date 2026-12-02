@@ -12,7 +12,7 @@ insert into public.noticias (titulo, resumen, enlace, fuente, temas, regimenes, 
 values (
   'El SAT publicó la Resolución Miscelánea Fiscal 2027',
   'Trae los cambios de reglas para el próximo año. Cuenfis actualizará sus cálculos cuando se publiquen los anexos.',
-  'https://www.dof.gob.mx/',
+  'https://dof.gob.mx/',
   'DOF',
   array['impuestos'],      -- impuestos, ahorro, credito, inversion, economia
   array['resico'],         -- vacío = para todos los regímenes

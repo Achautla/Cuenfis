@@ -38,7 +38,8 @@ export function ultimosDias(dias, ahora = new Date()) {
 
 const urlSumario = (f, ed) => {
   const [y, m, d] = f.split('-');
-  return `https://www.dof.gob.mx/index.php?year=${y}&month=${m}&day=${d}${ed ? `&edicion=${ed}` : ''}`;
+  // El certificado del DOF solo cubre dof.gob.mx (sin www): con www Node rechaza la conexión
+  return `https://dof.gob.mx/index.php?year=${y}&month=${m}&day=${d}${ed ? `&edicion=${ed}` : ''}`;
 };
 
 async function leer(url) {

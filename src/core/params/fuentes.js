@@ -7,7 +7,7 @@ const LEY = {
   CFF: { nombre: 'Código Fiscal de la Federación', url: 'https://www.diputados.gob.mx/LeyesBiblio/pdf/CFF.pdf' },
   RLIVA: { nombre: 'Reglamento de la Ley del IVA', url: 'https://www.diputados.gob.mx/LeyesBiblio/regley/Reg_LIVA.pdf' },
   INEGI: { nombre: 'INEGI, Unidad de Medida y Actualización', url: 'https://www.inegi.org.mx/temas/uma/' },
-  DOF: { nombre: 'Diario Oficial de la Federación', url: 'https://www.dof.gob.mx/' },
+  DOF: { nombre: 'Diario Oficial de la Federación', url: 'https://dof.gob.mx/' },
   LIF: { nombre: 'Ley de Ingresos de la Federación', url: 'https://www.diputados.gob.mx/LeyesBiblio/ref/lif.htm' },
 };
 
