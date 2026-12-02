@@ -1,5 +1,5 @@
 // Captura, detalle y edición de movimientos.
-import { CATEGORIAS, categoria, FORMAS_PAGO, PAGADORES, ORIGENES_LIBRE, NIVELES_COLEGIATURA } from '../data/catalogo.js';
+import { CATEGORIAS, categoria, subcategorias, etiquetaCategoria, FORMAS_PAGO, PAGADORES, ORIGENES_LIBRE, NIVELES_COLEGIATURA } from '../data/catalogo.js';
 import { categoriasDisponibles, categoriaDeCobro } from '../core/regimen.js';
 import { calcular } from '../core/motor.js';
 import { leerFoto, guardarFoto, borrarFoto } from '../data/fotos.js';
@@ -14,7 +14,7 @@ import { cruceDeUmbral } from '../core/presupuestos.js';
 import { sonar, sonarMovimiento } from '../ui/sonidos.js';
 import { ym } from '../core/motor.js';
 import { moduloActivo } from '../core/modulos.js';
-import { sugerenciaDe } from '../core/autocategoria.js';
+import { sugerenciaDe, sugerirSub } from '../core/autocategoria.js';
 import { leerXmlCfdi, movimientoDeCfdi } from '../core/xml-cfdi.js';
 import { leerTicket } from '../core/ticket.js';
 import { leerQrCfdi } from '../ia/cfdi.js';
@@ -54,6 +54,7 @@ export function abrirFormulario({ tipo = 'entrada', mov = null, preset = null, t
   let confirmarNegativo = false;
   let fotoLeida = null; // foto del ticket leído: se guarda junto con el movimiento
   let catManual = !!mov || !!preset?.categoria; // la categoría automática no pisa una elegida por el usuario
+  let subManual = !!mov; // igual con la subcategoría: al editar se respeta la que tenía (o que no tuviera)
   let sugerida = null;
 
   const d = dlg();
@@ -124,7 +125,7 @@ export function abrirFormulario({ tipo = 'entrada', mov = null, preset = null, t
 
   const pintarCategorias = () => {
     const z = $('#zonaCat', d);
-    if (draft.tipo === 'transferencia') { z.innerHTML = ''; draft.categoria = undefined; return; }
+    if (draft.tipo === 'transferencia') { z.innerHTML = ''; draft.categoria = undefined; draft.sub = undefined; return; }
     const cats = categoriasDisponibles(perfil, draft.fecha, draft.tipo, CATEGORIAS, mov?.categoria);
     if (!cats.some((c) => c.id === draft.categoria)) {
       // Con un régimen de actividad (RESICO...), una entrada nueva empieza como cobro de esa actividad, no como sueldo
@@ -134,7 +135,24 @@ export function abrirFormulario({ tipo = 'entrada', mov = null, preset = null, t
     const sug = sugerida && sugerida.categoria === draft.categoria
       ? `<p class="hint mf-sug">${icon('sparkle')} Sugerida ${sugerida.origen === 'regla' ? `por tu regla «${esc(sugerida.texto)}»` : 'por lo que ya registraste'}. Toca otra si no es; tus reglas se editan en Ajustes.</p>` : '';
     z.innerHTML = `<p class="field-label">Categoría</p>${sug}<div class="catgrid" role="radiogroup" aria-label="Categoría">${cats.map((c) =>
-      `<button type="button" role="radio" aria-checked="${c.id === draft.categoria}" data-c="${c.id}"><span class="avatar" style="background:${c.color}">${icon(c.icono)}</span><span>${esc(c.nombre)}</span></button>`).join('')}</div>`;
+      `<button type="button" role="radio" aria-checked="${c.id === draft.categoria}" data-c="${c.id}"><span class="avatar" style="background:${c.color}">${icon(c.icono)}</span><span>${esc(c.nombre)}</span></button>`).join('')}</div><div id="zonaSub"></div>`;
+    pintarSub();
+  };
+
+  // Subcategoría (opcional): un detalle dentro de la categoría. Se sugiere por el comercio hasta que la tocas.
+  const pintarSub = () => {
+    const z = $('#zonaSub', d);
+    const subs = draft.tipo === 'salida' ? subcategorias(draft.categoria) : [];
+    if (!subs.some((x) => x.id === draft.sub)) draft.sub = undefined;
+    if (!subManual && !draft.sub && subs.length) draft.sub = sugerirSub(draft.categoria, draft, getEstado().movimientos) ?? undefined;
+    if (!z) return;
+    // Misma categoría: solo se mueve la marca. Rehacer los botones a media pulsación (el comercio se confirma
+    // al salir del campo, justo cuando tocas una opción) haría que ese toque se perdiera.
+    if (subs.length && z.dataset.cat === draft.categoria) { $$('[data-sub]', z).forEach((b) => b.setAttribute('aria-checked', b.dataset.sub === draft.sub)); return; }
+    z.dataset.cat = subs.length ? draft.categoria : '';
+    z.innerHTML = subs.length ? `<p class="field-label">¿De qué fue? <span class="muted">(opcional)</span></p>
+      <div class="subcats" role="radiogroup" aria-label="Detalle de ${esc(categoria(draft.categoria).nombre)}">${subs.map((x) =>
+        `<button type="button" role="radio" aria-checked="${x.id === draft.sub}" data-sub="${x.id}">${icon(x.icono)}<span>${esc(x.nombre)}</span></button>`).join('')}</div>` : '';
   };
 
   const pintarMoneda = () => {
@@ -384,7 +402,8 @@ export function abrirFormulario({ tipo = 'entrada', mov = null, preset = null, t
   f.addEventListener('click', (ev) => {
     if (ev.target.closest('[data-t], [data-c], [data-p]')) sucio = true;
     const t = ev.target.closest('[data-t]'); if (t) { leer(); draft.tipo = t.dataset.t; $$('#fTipo button', d).forEach((b) => b.setAttribute('aria-pressed', b === t)); todo(); return; }
-    const c = ev.target.closest('[data-c]'); if (c) { leer(); catManual = true; sugerida = null; draft.categoria = c.dataset.c; const hs = $('.mf-sug', d); if (hs) hs.hidden = true; $$('.catgrid [data-c]', d).forEach((b) => b.setAttribute('aria-checked', b === c)); pintarExtra(); pintarPreview(); return; }
+    const c = ev.target.closest('[data-c]'); if (c) { leer(); catManual = true; sugerida = null; if (draft.categoria !== c.dataset.c) { draft.sub = undefined; subManual = false; } draft.categoria = c.dataset.c; const hs = $('.mf-sug', d); if (hs) hs.hidden = true; $$('.catgrid [data-c]', d).forEach((b) => b.setAttribute('aria-checked', b === c)); pintarSub(); pintarExtra(); pintarPreview(); return; }
+    const sb = ev.target.closest('[data-sub]'); if (sb) { subManual = true; sucio = true; draft.sub = draft.sub === sb.dataset.sub ? undefined : sb.dataset.sub; $$('.subcats [data-sub]', d).forEach((b) => b.setAttribute('aria-checked', b.dataset.sub === draft.sub)); return; }
     const pg = ev.target.closest('[data-p]'); if (pg) { leer(); draft.pagador = pg.dataset.p; pintarExtra(); pintarPreview(); return; }
     if (ev.target.closest('[data-comp-nueva]')) { agregarDesdeForm(); return; }
     if (ev.target.closest('[data-x]')) intentarCerrar();
@@ -420,7 +439,8 @@ export function abrirFormulario({ tipo = 'entrada', mov = null, preset = null, t
     if (ev.target.name === 'origen') { leer(); pintarExtra(); pintarPreview(); return; }
     if (ev.target.name === 'comp' || ev.target.name === 'compModo') { leer(); pintarExtra(); leer(); pintarExtra(); return; }
     // Categoría automática: al terminar de escribir el comercio o la nota, si el usuario no eligió una
-    if ((ev.target.name === 'contraparte' || ev.target.name === 'nota') && !catManual) { leer(); if (aplicarSugerencia()) { pintarCategorias(); pintarExtra(); pintarPreview(); } return; }
+    if ((ev.target.name === 'contraparte' || ev.target.name === 'nota') && !catManual) { leer(); if (aplicarSugerencia()) { pintarCategorias(); pintarExtra(); pintarPreview(); } else if (!subManual) { draft.sub = undefined; pintarSub(); } return; }
+    if ((ev.target.name === 'contraparte' || ev.target.name === 'nota') && !subManual) { leer(); draft.sub = undefined; pintarSub(); return; }
     // Al cambiar la cuenta, la forma de pago la sigue (efectivo, tarjeta...), salvo que el usuario la haya elegido
     if (ev.target.name === 'cuenta' && !formaManual) {
       draft.formaPago = formaDeCuenta(getEstado().cuentas.find((c) => c.id === ev.target.value), draft.tipo);
@@ -495,7 +515,7 @@ export function abrirDetalle(id) {
   const foto = getFoto();
   const m = foto.movs.find((x) => x.id === id);
   if (!m) return;
-  const cat = m.tipo === 'transferencia' ? { nombre: 'Transferencia', icono: 'swap', color: '#475569' } : categoria(m.categoria);
+  const cat = m.tipo === 'transferencia' ? { nombre: 'Transferencia', icono: 'swap', color: '#475569' } : etiquetaCategoria(m.categoria, m.sub);
   const d = dlg();
   const filas = detalleTexto(m).map(([k, v]) => `<div class="ln"><span>${esc(k)}</span><span>${esc(v)}</span></div>`).join('');
   const hist = (m.historial ?? []).map((h) => `<li>${esc(h.accion === 'creado' ? 'Creado' : 'Editado')} el ${esc(new Date(h.en).toLocaleDateString('es-MX', { day: 'numeric', month: 'long', year: 'numeric' }))}${h.antes && Object.keys(h.antes).length ? ` <span class="muted">(antes: ${esc(Object.entries(h.antes).map(([k, v]) => `${k} ${typeof v === 'object' ? JSON.stringify(v) : v}`).join(', '))})</span>` : ''}</li>`).join('');

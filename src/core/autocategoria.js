@@ -2,6 +2,8 @@
 // que el usuario escribió ("Oxxo → Comida") y de lo que ya registró antes. Siempre es una sugerencia: se cambia
 // tocando otra categoría, y las reglas se editan o borran en Ajustes.
 
+import { subcategorias } from '../data/catalogo.js';
+
 /** "OXXO Sucursal Centro #123" → "oxxo sucursal centro" */
 export function normalizar(t) {
   return String(t ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
@@ -55,3 +57,18 @@ export function sugerirCategoria(mov, { reglas = [], aprendido = {} } = {}) {
 
 /** Atajo con el estado completo. */
 export const sugerenciaDe = (estado, mov) => sugerirCategoria(mov, { reglas: estado.reglasCategoria ?? [], aprendido: aprendizaje(estado.movimientos) });
+
+/**
+ * Subcategoría sugerida dentro de `catId` para `{ contraparte, nota }`, o null.
+ * Primero la que usaste la última vez con ese mismo comercio en esa categoría; luego los nombres conocidos
+ * (Walmart → Supermercado, CFE → Luz). Solo dentro de la categoría elegida: nunca cambia la categoría.
+ */
+export function sugerirSub(catId, mov, movimientos = []) {
+  const subs = subcategorias(catId);
+  const t = textoDe(mov);
+  if (!subs.length || !t) return null;
+  let ult = null;
+  for (const m of movimientos) if (m.categoria === catId && m.sub && textoDe(m) === t && (!ult || m.fecha >= ult.fecha)) ult = m;
+  if (ult && subs.some((x) => x.id === ult.sub)) return ult.sub;
+  return subs.find((x) => (x.claves ?? []).some((k) => ` ${t} `.includes(` ${k} `)))?.id ?? null;
+}
