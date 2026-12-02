@@ -1,4 +1,5 @@
-// Genera todos los íconos y pantallas de entrada de Cuenfis a partir del mismo dibujo (la "C" con la palomita).
+// Genera todos los íconos y pantallas de entrada de Cuenfis a partir del mismo dibujo: la ligadura «cf»
+// (la c y la f comparten trazo; el travesaño azul de la f sale de la boca de la c).
 // Uso: node scripts/iconos.cjs   (necesita Playwright con Chromium instalado; los PNG resultantes se guardan en el repo)
 //
 // Tamaño del logo, como fracción del lienzo. Si se quiere más grande o más chico, solo se cambia aquí:
@@ -15,10 +16,13 @@ const { chromium } = require('playwright');
 const AZUL = '#0a2540';
 const RAIZ = path.join(__dirname, '..');
 const RES = path.join(RAIZ, 'android/app/src/main/res');
-// El logo mide 36 × 36 unidades alrededor de su centro visual (33.3, 32) en el dibujo original de 64.
-const LOGO = '<path d="M44 21.5A15 15 0 1 0 44 42.5" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/>'
-  + '<path d="M27 32.5l4.5 4.5L40 27" fill="none" stroke="#5fb3ff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>';
-const ALTO_LOGO = 36, CX = 32.3, CY = 32;
+// El logo, en un dibujo de 64 × 64: mide ~37 de ancho por 33.5 de alto alrededor de su centro (31.3, 33).
+// Se escala por el ancho (37), que es su lado mayor. Mismo dibujo en public/icons/icon.svg y en
+// android/app/src/main/res/drawable/ic_stat_cuenfis.xml (notificaciones).
+const LOGO = '<path d="M31 24.6A9.5 9.5 0 1 0 31 39.4" fill="none" stroke="#fff" stroke-width="5.5" stroke-linecap="round"/>'
+  + '<path d="M38 47V25.5a6.5 6.5 0 0 1 6.5-6.5H47" fill="none" stroke="#fff" stroke-width="5.5" stroke-linecap="round"/>'
+  + '<path d="M31 32H47" fill="none" stroke="#5fb3ff" stroke-width="5.5" stroke-linecap="round"/>';
+const ALTO_LOGO = 37, CX = 31.3, CY = 33;
 
 /** SVG de w × h con el logo de alto `frac` × min(w, h), centrado, sobre un fondo opcional. */
 function svg(w, h, frac, fondo = '') {
