@@ -38,11 +38,19 @@ export function ultimosDias(dias, ahora = new Date()) {
 
 const urlSumario = (f, ed) => {
   const [y, m, d] = f.split('-');
-  return `https://www.dof.gob.mx/index.php?year=${y}&month=${m}&day=${d}${ed ? `&edicion=${ed}` : ''}`;
+  // El certificado del DOF solo cubre dof.gob.mx (sin www): con www Node rechaza la conexión
+  return `https://dof.gob.mx/index.php?year=${y}&month=${m}&day=${d}${ed ? `&edicion=${ed}` : ''}`;
 };
 
 async function leer(url) {
-  const r = await fetch(url, { headers: { 'User-Agent': 'cuenfis-vigilante-reglas' }, signal: AbortSignal.timeout(30000) });
+  let r;
+  try {
+    r = await fetch(url, { headers: { 'User-Agent': 'cuenfis-vigilante-reglas' }, signal: AbortSignal.timeout(30000) });
+  } catch (e) {
+    // "fetch failed" solo no dice nada: la causa real (DNS, TLS, conexión cortada) viene en e.cause
+    const c = e?.cause;
+    throw new Error([e?.message, c?.code, c?.message].filter(Boolean).join(' · '));
+  }
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
   return r.text();
 }
