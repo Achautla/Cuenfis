@@ -1,0 +1,30 @@
+name: Salud de Cuenfis
+# Revisa a diario que todo lo que corre solo siga funcionando (Supabase, indicadores, noticias, la app publicada,
+# los flujos de GitHub y los servicios del SAT, Banxico y el DOF). Si algo falla, abre un aviso con la etiqueta
+# «salud» y lo cierra solo cuando se arregla. Detalle en scripts/salud.mjs.
+on:
+  schedule:
+    - cron: '30 14 * * *' # 8:30 a. m. en la Ciudad de México, después de los indicadores de Banxico
+  # También después de cada fusión: así corre aunque la rama principal del repositorio no sea main
+  push:
+    branches: [main]
+    paths-ignore: ['**.md']
+  # En un PR que lo cambie, solo reporta (no abre avisos)
+  pull_request:
+    paths: ['scripts/salud.mjs', '.github/workflows/salud.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+  issues: write
+jobs:
+  salud:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node scripts/salud.mjs
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SOLO_REPORTE: ${{ github.event_name == 'pull_request' && '1' || '0' }}
